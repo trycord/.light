@@ -1,21 +1,74 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Contact & support — .light</title><meta name="description" content="Contact and support for .light.">
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/marketing.css">
-<link rel="stylesheet" href="/styles/premium.css">
-<script type="module" src="/js/theme.js"></script><script src="/js/brand-sync.js"></script>
-</head><body><div id="site"><div style="padding:90px 22px;text-align:center;color:var(--lt-text-muted)">Loading…</div></div>
-<script type="module">
-import { page, esc } from '/js/marketing-shell.js';
-const b=await page({ title:'Contact & support', active:'docs', eyebrow:'Support', heading:'We are here to help.', lede:'' });
-const content=`<div class="mkt-grid">
-  <div class="mkt-card"><div class="ico">◇</div><h3>Support tickets</h3><p>Signed-in customers can open a support ticket from the dashboard. Our team replies directly there and you are notified when a reply arrives.</p><a class="lt-btn lt-btn-primary lt-btn-sm" href="/login#/support">Open support</a></div>
-  <div class="mkt-card"><div class="ico">▤</div><h3>Documentation</h3><p>Practical guides for provisioning, service management, domains, files, backups and billing.</p><a class="lt-btn lt-btn-secondary lt-btn-sm" href="/docs">Read the docs</a></div>
-  <div class="mkt-card"><div class="ico">◈</div><h3>Email</h3><p>${b.supportEmail?`<a href="mailto:${esc(b.supportEmail)}">${esc(b.supportEmail)}</a>`:'Contact support from your dashboard.'}</p></div>
-</div>`;
-document.querySelector('.mkt-section').innerHTML=content;
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact · .light</title>
+<meta name="description" content="Contact support for .light universal hosting.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
+<script type="module" src="/js/theme.js"></script>
+<script src="/js/brand-sync.js"></script>
+<script type="module" src="/js/site.js"></script>
+
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container" style="max-width:640px">
+    <span class="lt-kicker">Contact</span><h1 style="margin:10px 0 8px">Talk to us.</h1>
+    <p class="muted" style="margin-bottom:24px">Questions about hosting, billing or your workspace? Reach out.</p>
+    <div class="lt-card lt-card-pad">
+      <p class="muted">Contact handling depends on your workspace support configuration. Signed-in customers can open a threaded support ticket in the dashboard; that always reaches your operators. We are not claiming a public contact form delivers here.</p>
+      <div class="lt-btn-row" style="margin-top:16px"><a class="lt-btn lt-btn-primary" href="/login#/support">Open a support ticket</a><a class="lt-btn lt-btn-secondary" href="/login">Sign in</a></div>
+      <p class="lt-meta" style="margin-top:14px">Operator note: wire a real contact backend or inbox before advertising a public contact form. Nothing here is submitted to a fake endpoint.</p>
+    </div>
+    <p class="lt-meta" style="margin-top:16px">Prefer email? <a href="/login#/support">Open a support ticket</a> in your dashboard for account-specific help.</p>
+  </div></section></main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

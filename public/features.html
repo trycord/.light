@@ -1,21 +1,97 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Features — .light</title><meta name="description" content="Platform capabilities.">
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/marketing.css">
-<link rel="stylesheet" href="/styles/premium.css">
-<script type="module" src="/js/theme.js"></script><script src="/js/brand-sync.js"></script>
-</head><body><div id="site"><div style="padding:90px 22px;text-align:center;color:var(--lt-text-muted)">Loading…</div></div>
-<script type="module">
-import { FEATURES } from '/js/site.js';
-import { page, esc } from '/js/marketing-shell.js';
-const content=`<div class="mkt-grid">${FEATURES.map((f,i)=>`<div class="mkt-card"><div class="ico">${['◆','◈','▤','◧','◇','▣','◉','▥'][i%8]}</div><h3>${esc(f[0])}</h3><p>${esc(f[1])}</p></div>`).join('')}</div>
-<div style="margin-top:34px;text-align:center"><a class="lt-btn lt-btn-primary" href="/hosting">Explore hosting</a></div>`;
-await page({ title:'Features', active:'features', eyebrow:'Platform capabilities',
-  heading:'Everything the platform handles for you.',
-  lede:'Real infrastructure operations, presented simply. No raw container settings — just the controls that matter.',
-  content });
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Features · .light</title>
+<meta name="description" content="Universal runtime, per-service isolation, real resource limits, hardened containers, live operations, domains & TLS, backups, teams, RBAC, audit, GitHub deploys and honest reporting.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
+<script type="module" src="/js/theme.js"></script>
+<script src="/js/brand-sync.js"></script>
+<script type="module" src="/js/site.js"></script>
+
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing">Pricing</a><a href="/features" aria-current="page">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container lt-prose">
+    <span class="lt-kicker">Features</span>
+    <h1 style="margin:10px 0 16px">Everything a real hosting platform needs.</h1>
+    <p class="muted">Not a demo. .light provisions real containers and gives you the operational surface to run them.</p>
+
+    <h2>Provisioning &amp; runtime</h2>
+    <div class="lt-grid lt-grid-2" style="margin-bottom:32px">
+      <div class="lt-feature"><h3>Universal Debian runtime</h3><p>A pinned Debian Bookworm image with 20+ runtimes and exact versions; invalid selections are rejected.</p></div>
+      <div class="lt-feature"><h3>Per-service isolation</h3><p>Every service in its own container, per-team networks, dropped capabilities, no host namespaces or Docker socket.</p></div>
+      <div class="lt-feature"><h3>Resource limits</h3><p>CPU, RAM and disk granted by plan; client overrides ignored; enforced by the runtime.</p></div>
+      <div class="lt-feature"><h3>Automatic provisioning</h3><p>Order → provision → health-check → running. No manual setup, no customer Dockerfiles.</p></div>
+    </div>
+
+    <h2>Operations</h2>
+    <div class="lt-grid lt-grid-2" style="margin-bottom:32px">
+      <div class="lt-feature"><h3>Console &amp; logs</h3><p>Send commands, stream output, inspect and clear logs.</p></div>
+      <div class="lt-feature"><h3>File manager</h3><p>Browse, read, edit, upload, download; path-safe.</p></div>
+      <div class="lt-feature"><h3>Backups &amp; schedules</h3><p>On-demand and scheduled snapshots, restore, cron tasks; host paths hidden.</p></div>
+      <div class="lt-feature"><h3>Live metrics</h3><p>Real CPU/memory/disk/network time series; health reconciled continuously.</p></div>
+      <div class="lt-feature"><h3>Domains &amp; TLS</h3><p>Custom domains, DNS verification, certificate provisioning, per-project subdomains, optional Cloudflare Tunnels.</p></div>
+      <div class="lt-feature"><h3>Deployments</h3><p>GitHub OAuth, encrypted tokens, HMAC webhooks, idempotent auto-deploys, rollback.</p></div>
+    </div>
+
+    <h2>Platform</h2>
+    <div class="lt-grid lt-grid-2">
+      <div class="lt-feature"><h3>Multi-node</h3><p>Distributed Shade nodes register with the panel; honest per-node state; no secret exposure.</p></div>
+      <div class="lt-feature"><h3>Teams &amp; RBAC</h3><p>Roles, granular permissions, tenant isolation, audited impersonation, 2FA.</p></div>
+      <div class="lt-feature"><h3>Administration</h3><p>Products, plans, pricing, environments, nodes, customers, orders, packages, audit, analytics.</p></div>
+      <div class="lt-feature"><h3>Honest by default</h3><p>Unconfigured providers report configuration-required; nothing is faked as paid or active.</p></div>
+      <div class="lt-feature"><h3>Payments</h3><p>Stripe checkout + verified webhooks + invoices + refunds, or administrator-approved manual activation.</p></div>
+      <div class="lt-feature"><h3>Notifications &amp; support</h3><p>In-product notifications and threaded support tickets with status and priority.</p></div>
+    </div>
+  </div></section></main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,59 +1,65 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Store — .light</title>
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/utilities.css"><link rel="stylesheet" href="/styles/site.css">
-<link rel="stylesheet" href="/styles/premium.css">
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Store · .light</title>
+<meta name="description" content="Store.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
 <script type="module" src="/js/theme.js"></script>
 <script src="/js/brand-sync.js"></script>
-<style>
-  .wrap{max-width:1040px;margin:0 auto;padding:28px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-  .card{background:var(--lt-surface-2);border:1px solid var(--lt-border);border-radius:12px;padding:18px}
-  .price{font-size:22px;font-weight:800;color:var(--lt-ember-500);margin:10px 0}
-  .muted{color:var(--lt-text-muted);font-size:13px}
-</style>
-</head><body><div class="wrap">
-  <div id="store"><div class="muted">Loading storefront…</div></div>
-</div>
-<script type="module">
-import { esc } from '/js/shared.js';
-// TODO(dev): the connected account id is taken from the URL for this demo.
-// In production use a human-friendly seller slug that maps to the account id.
-const parts=location.pathname.split('/').filter(Boolean);
-const accountId=parts[1] ? decodeURIComponent(parts[1]) : new URLSearchParams(location.search).get('accountId')||'';
-const host=document.getElementById('store');
-if(!accountId){host.innerHTML='<div class="card">Missing connected account id in URL.</div>';}
-else{
-  try{
-    const r=await fetch('/api/connect/store/'+encodeURIComponent(accountId));
-    const data=await r.json();
-    if(!r.ok)throw new Error(data.error||'Unable to load store');
-    host.innerHTML=`<a href="/connect" class="muted">← Seller dashboard</a>
-      <h1 style="font-size:26px;margin:18px 0 4px">Storefront</h1>
-      <p class="muted">Seller account: <span class="lt-td-mono">${esc(accountId)}</span></p>
-      <div class="grid" style="margin-top:22px">${(data.products||[]).map(p=>`<div class="card">
-        <h2 style="font-size:17px;margin:0">${esc(p.name)}</h2>
-        <p class="muted">${esc(p.description||'')}</p>
-        <div class="price">${p.amount!=null?(p.amount/100).toFixed(2):'—'} <small>${esc((p.currency||'usd').toUpperCase())}</small></div>
-        <button class="lt-btn lt-btn-primary" data-price="${esc(p.priceId||'')}">Buy now</button>
-      </div>`).join('')||'<div class="card muted">No products are available yet.</div>'}</div>`;
-    host.querySelectorAll('[data-price]').forEach(b=>b.addEventListener('click',async()=>{
-      b.disabled=true;
-      try{
-        const res=await fetch('/api/connect/store/'+encodeURIComponent(accountId)+'/checkout',{
-          method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({priceId:b.dataset.price}),
-        }).then(r=>r.json());
-        if(!res.url)throw new Error('No checkout URL returned');
-        location.href=res.url;
-      }catch(e){alert(e.message);b.disabled=false;}
-    }));
-  }catch(e){host.innerHTML='<div class="card">'+esc(e.message)+'</div>';}
-}
-</script>
-</body></html>
+<script type="module" src="/js/site.js"></script>
+
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container"><h1>Store</h1><p class="muted">Sign in to access your workspace storefront.</p><a class="lt-btn lt-btn-primary" href="/login">Sign in</a></div></section></main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

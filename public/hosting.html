@@ -1,30 +1,77 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hosting — .light</title><meta name="description" content="Browse .light hosting products for game servers, applications, websites and databases.">
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/marketing.css">
-<link rel="stylesheet" href="/styles/premium.css">
-<script type="module" src="/js/theme.js"></script><script src="/js/brand-sync.js"></script>
-</head><body><div id="site"><div style="padding:90px 22px;text-align:center;color:var(--lt-text-muted)">Loading catalogue…</div></div>
-<script type="module">
-import api from '/js/api.js';
-import { page, esc, emptyBox } from '/js/marketing-shell.js';
-let categories=[],products=[];
-try{[categories,products]=await Promise.all([api.categories(),api.products()]);}catch{}
-const cat=new URLSearchParams(location.search).get('category')||'all';
-const shown=cat==='all'?products.products||[]:(products.products||[]).filter(p=>p.categoryId===cat);
-const content=`<div class="lt-toolbar" style="margin-bottom:22px" role="group" aria-label="Filter by category">
-  ${[['all','All products'],...(categories.categories||[]).map(c=>[c.id,c.name])].map(([id,label])=>`<a class="lt-btn lt-btn-sm ${id===cat?'lt-btn-primary':'lt-btn-secondary'}" href="/hosting${id==='all'?'':'?category='+encodeURIComponent(id)}">${esc(label)}</a>`).join('')}
-</div>
-<div class="mkt-grid">${shown.length?shown.map(p=>`<a class="mkt-card" style="text-decoration:none;color:inherit" href="/product?id=${esc(p.slug)}">
-  <div class="ico">${esc(p.icon||'◈')}</div><h3>${esc(p.name)}</h3><p>${esc(p.shortDescription||'')}</p>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0">${(p.features||[]).slice(0,3).map(f=>`<span class="lt-badge lt-badge-neutral">${esc(f)}</span>`).join('')}</div>
-  <span>View plans →</span></a>`).join(''):emptyBox('No products in this category','Check back soon or browse all products.','<a class="lt-btn lt-btn-primary" href="/hosting">All products</a>')}</div>`;
-await page({ title:'Hosting marketplace', active:'hosting', eyebrow:'Hosting marketplace',
-  heading:'Hosting for every workload.',
-  lede:'Real products, predefined plans and automatic provisioning. Choose what you want to host — .light handles the infrastructure.',
-  content });
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hosting · .light</title>
+<meta name="description" content="Browse real hosting products: game servers, applications, websites, bots and databases. Every product ships with predefined plans and automatic provisioning.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
+<script type="module" src="/js/theme.js"></script>
+<script src="/js/brand-sync.js"></script>
+<script type="module" src="/js/site.js"></script>
+
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting" aria-current="page">Hosting</a><a href="/pricing">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container">
+    <span class="lt-kicker">Hosting marketplace</span>
+    <h1 style="font-size:var(--lt-text-3xl);margin:10px 0 8px">Find the right place for your workload.</h1>
+    <p class="muted" style="max-width:620px;font-size:var(--lt-text-lg)">Every product is a real hosted service with predefined plans. Pick one and .light provisions it automatically on isolated infrastructure.</p>
+    <div class="lt-product-grid mt-8" data-catalogue style="margin-top:32px">
+      <a class="lt-product" href="/hosting/games"><span class="cat">Game servers</span><h3>Minecraft, Valheim, Rust</h3><p>Persistent storage, mods, scheduled restarts, SRV records.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/web"><span class="cat">Applications</span><h3>Node, Python, PHP, Go</h3><p>Exact runtimes, env vars, domains, TLS, GitHub deploys.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/websites"><span class="cat">Websites</span><h3>Static, CMS, storefronts</h3><p>Attach a domain, automatic SSL, upload or deploy from Git.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/bots"><span class="cat">Bots</span><h3>Discord, Telegram</h3><p>Long-running workers, restarts, logs, persistent storage.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/databases"><span class="cat">Databases</span><h3>PostgreSQL, MySQL, Redis</h3><p>Isolated data services, backups, private networking.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/configure"><span class="cat">Custom</span><h3>Build your own</h3><p>Compose runtime + options; server-validated pricing.</p><span class="lt-link">Configure</span></a>
+    </div>
+  </div></section></main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

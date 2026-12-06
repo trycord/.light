@@ -39,7 +39,9 @@ const DEBIAN_BASED_REPOS = new Set([
   'eclipse-temurin',
   // .light's own custom Debian-based application images (built from Debian
   // bookworm-slim) are first-class runtimes, not third-party unapproved images.
-  'trycd/light-trycord', 'trycd/trycord-light', 'trycord/light-trycord', 'trycord/light-runtime',
+  // NOTE: our custom universal image `trycord/light-runtime` is intentionally
+  // NOT listed here; it is approved by manifest, not by tag (see customImageRef).
+  'trycd/light-trycord', 'trycd/trycord-light', 'trycord/light-trycord',
 ]);
 
 /** True only for approved Debian-family image references. */

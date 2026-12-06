@@ -1,200 +1,155 @@
-/* ==========================================================================
-   .light — Trycord Design System Tokens
-   Prefix: --lt-
-   Brand: Ember Orange #FF4D24 · Volcanic (Obsidian / Basalt / Magma / Lava) · Manrope
-   Source: Trycord .light Volcanic Infrastructure Asset Pack
-   ========================================================================== */
+/* =============================================================================
+   .light design tokens
+   -----------------------------------------------------------------------------
+   Original "volcanic ember" scheme, kept faithfully:
+   Ember Orange #FF4D24 on Obsidian/Basalt dark; warm paper light theme.
+   Type: Manrope (UI) + JetBrains Mono (code). 4px spacing rhythm.
+   ============================================================================= */
 
 :root {
-  /* ---------- Brand: volcanic ember family ---------- */
-  --lt-magma: #FF7847;
-  --lt-lava: #E34B2F;
-  --lt-sulfur: #F2C75C;
-  --lt-copper: #A96745;
-  --lt-ember-50: #FDF3EC;
+  color-scheme: dark;
+
+  /* Brand: ember orange family */
+  --lt-ember-50:  #FDF3EC;
   --lt-ember-100: #FBE3D6;
   --lt-ember-200: #F7C8B0;
   --lt-ember-300: #F6A283;
   --lt-ember-400: #FF7847;
-  --lt-ember-500: #FF4D24; /* Ember Orange — primary */
+  --lt-ember-500: #FF4D24;   /* primary */
   --lt-ember-600: #E63E1B;
   --lt-ember-700: #C23214;
   --lt-ember-800: #9C2A12;
-  --lt-ember-alpha-04: rgba(255, 77, 36, 0.04);
-  --lt-ember-alpha-08: rgba(255, 77, 36, 0.08);
-  --lt-ember-alpha-12: rgba(255, 77, 36, 0.12);
-  --lt-ember-alpha-20: rgba(255, 77, 36, 0.2);
-  --lt-ember-alpha-32: rgba(255, 77, 36, 0.32);
-  --lt-ember-alpha-48: rgba(255, 77, 36, 0.48);
-  --lt-on-ember: #FFF7F4;
-  --lt-mineral: #4C9B8A;
+  --lt-ember-900: #7A210E;
+  --lt-on-ember:  #FFF7F4;
+  --lt-ember-text: var(--lt-ember-400);
 
-  /* ---------- Volcanic foundation: Obsidian / Basalt ---------- */
-  --lt-obsidian: #080A09;
-  --lt-basalt: #111311;
-  --lt-bg: var(--lt-basalt);
-  --lt-bg-elev: #161A18;
-  --lt-surface: #1C201C;
-  --lt-surface-2: #232823;
-  --lt-surface-3: #2A2E29;
-  --lt-surface-4: #33382F;
+  /* Volcanic rock scale */
+  --lt-magma:   #FF7847;
+  --lt-lava:    #E34B2F;
+  --lt-sulfur:  #F2C75C;
+  --lt-copper:  #A96745;
+  --lt-mineral: #4C9B8A;     /* success accent */
+  --lt-obsidian:#080A09;
+  --lt-basalt:  #111311;
 
-  /* ---------- Borders (warm dark) ---------- */
-  --lt-border: rgba(237, 231, 222, 0.07);
-  --lt-border-strong: rgba(237, 231, 222, 0.14);
-  --lt-border-stronger: rgba(237, 231, 222, 0.24);
-  --lt-border-ember: rgba(255, 77, 36, 0.4);
+  /* Surfaces (dark, warm) */
+  --lt-bg:        #0B0D0C;
+  --lt-bg-elev:   #141712;
+  --lt-surface:   #161A18;
+  --lt-surface-2: #1C201C;
+  --lt-surface-3: #232823;
+  --lt-surface-4: #2A2F29;
 
-  /* ---------- Text hierarchy (pumice / ash warm neutrals) ---------- */
-  --lt-text: #EDE7DE;
+  /* Borders */
+  --lt-border:         rgba(237,231,222,0.08);
+  --lt-border-strong:  rgba(237,231,222,0.14);
+  --lt-border-stronger:rgba(237,231,222,0.24);
+  --lt-border-ember:   rgba(255,77,36,0.45);
+
+  /* Text */
+  --lt-text:           #EDE7DE;
   --lt-text-secondary: #B8B0A4;
-  --lt-text-muted: #8A8278;
-  --lt-text-faint: #5F594F;
-  --lt-text-inverse: #080A09;
+  --lt-text-muted:     #8A8278;
+  --lt-text-faint:     #6A6358;
+  --lt-text-inverse:   #080A09;
 
-  /* ---------- Semantic status ---------- */
-  --lt-success: #4C9B8A; /* Mineral */
-  --lt-success-dim: rgba(76, 155, 138, 0.12);
-  --lt-warning: #F2C75C; /* Sulfur */
-  --lt-warning-dim: rgba(242, 199, 92, 0.12);
-  --lt-danger: #E34B2F; /* Lava */
-  --lt-danger-dim: rgba(227, 75, 47, 0.12);
-  --lt-info: #6FB3A0;
-  --lt-info-dim: rgba(111, 179, 160, 0.12);
+  /* Semantic status */
+  --lt-success: #4C9B8A;  --lt-success-dim: rgba(76,155,138,0.14);
+  --lt-warning: #F2C75C;  --lt-warning-dim: rgba(242,199,92,0.14);
+  --lt-danger:  #E34B2F;  --lt-danger-dim:  rgba(227,75,47,0.14);
+  --lt-info:    #6FB3A0;  --lt-info-dim:    rgba(111,179,160,0.14);
 
-  /* ---------- Glassmorphism ---------- */
-  --lt-glass-bg: rgba(17, 19, 17, 0.55);
-  --lt-glass-bg-strong: rgba(8, 10, 9, 0.72);
-  --lt-glass-border: rgba(237, 231, 222, 0.08);
-  --lt-blur: 18px;
+  /* Focus + motion */
+  --lt-focus-ring: 0 0 0 3px rgba(255,77,36,0.35);
+  --lt-dur-fast: 110ms;
+  --lt-dur: 170ms;
+  --lt-dur-slow: 260ms;
+  --lt-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  /* ---------- Typography ---------- */
-  --lt-font: 'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
-  --lt-font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  /* Typography */
+  --lt-font: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --lt-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
   --lt-text-2xs: 0.6875rem;
-  --lt-text-xs: 0.75rem;
-  --lt-text-sm: 0.8125rem;
-  --lt-text-base: 0.875rem;
-  --lt-text-md: 0.9375rem;
-  --lt-text-lg: 1.0625rem;
-  --lt-text-xl: 1.25rem;
+  --lt-text-xs:  0.75rem;
+  --lt-text-sm:  0.8125rem;
+  --lt-text-base:0.9375rem;
+  --lt-text-lg:  1.0625rem;
+  --lt-text-xl:  1.25rem;
   --lt-text-2xl: 1.5rem;
   --lt-text-3xl: 1.875rem;
-  --lt-tracking-label: 0.08em;
+  --lt-text-4xl: 2.5rem;
   --lt-tracking-tight: -0.02em;
-  --lt-leading: 1.5;
-  --lt-leading-tight: 1.25;
+  --lt-tracking-label: 0.06em;
+  --lt-leading: 1.6;
+  --lt-leading-tight: 1.15;
 
-  /* ---------- Spacing (4px base) ---------- */
-  --lt-space-1: 0.25rem;
-  --lt-space-2: 0.5rem;
-  --lt-space-3: 0.75rem;
-  --lt-space-4: 1rem;
-  --lt-space-5: 1.25rem;
-  --lt-space-6: 1.5rem;
-  --lt-space-8: 2rem;
-  --lt-space-10: 2.5rem;
-  --lt-space-12: 3rem;
-  --lt-space-16: 4rem;
+  /* Spacing (4px base) */
+  --lt-space-1: 0.25rem;  --lt-space-2: 0.5rem;   --lt-space-3: 0.75rem;
+  --lt-space-4: 1rem;     --lt-space-5: 1.25rem;  --lt-space-6: 1.5rem;
+  --lt-space-8: 2rem;     --lt-space-10: 2.5rem;  --lt-space-12: 3rem;
+  --lt-space-16: 4rem;    --lt-space-20: 5rem;    --lt-space-24: 6rem;
 
-  /* ---------- Border radius ---------- */
-  --lt-radius-xs: 4px;
-  --lt-radius-sm: 6px;
-  --lt-radius-md: 10px;
-  --lt-radius-lg: 14px;
-  --lt-radius-xl: 20px;
-  --lt-radius-2xl: 28px;
-  --lt-radius-full: 9999px;
+  /* Radius */
+  --lt-radius-xs: 4px;  --lt-radius-sm: 6px;  --lt-radius-md: 10px;
+  --lt-radius-lg: 14px; --lt-radius-xl: 20px; --lt-radius-full: 9999px;
 
-  /* ---------- Shadows ---------- */
-  --lt-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --lt-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.45);
-  --lt-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --lt-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
+  /* Shadow */
+  --lt-shadow-xs: 0 1px 2px rgba(0,0,0,0.4);
+  --lt-shadow-sm: 0 2px 8px rgba(0,0,0,0.4);
+  --lt-shadow-md: 0 10px 30px rgba(0,0,0,0.45);
+  --lt-shadow-lg: 0 24px 60px rgba(0,0,0,0.5);
 
-  /* ---------- Focus / motion ---------- */
-  --lt-focus-ring: 0 0 0 3px rgba(255, 77, 36, 0.3);
-  --lt-dur-fast: 120ms;
-  --lt-dur: 180ms;
-  --lt-dur-slow: 280ms;
-  --lt-ease: cubic-bezier(0.3, 0.7, 0.4, 1);
-
-  /* ---------- Layout ---------- */
-  --lt-sidebar-w: 264px;
-  --lt-sidebar-w-rail: 76px;
-  --lt-topbar-h: 56px;
-  --lt-content-max: 1440px;
+  /* Layout */
+  --lt-content-max: 1180px;
+  --lt-content-narrow: 760px;
+  --lt-sidebar-w: 256px;
+  --lt-topbar-h: 60px;
+  --lt-header-h: 64px;
 }
 
-[data-theme='dark'] { color-scheme: dark; }
-
-/* --------------------------------------------------------------------------
-   Light theme — deliberately designed, not an inverted dark theme.
-   Warm paper neutrals keep the volcanic ember identity intact.
-   -------------------------------------------------------------------------- */
+/* ---- Light theme: deliberate warm paper, not an inversion --------------- */
 [data-theme='light'] {
   color-scheme: light;
-  --lt-obsidian: #F7F4EE;
-  --lt-basalt: #EFEAE1;
-  --lt-bg: #F7F4EE;
-  --lt-bg-elev: #FFFDF9;
-  --lt-surface: #FFFFFF;
-  --lt-surface-2: #F1ECE3;
-  --lt-surface-3: #E6DFD3;
-  --lt-surface-4: #D8D0C2;
-  --lt-border: rgba(40, 34, 28, 0.10);
-  --lt-border-strong: rgba(40, 34, 28, 0.20);
-  --lt-border-stronger: rgba(40, 34, 28, 0.32);
-  --lt-border-ember: rgba(255, 77, 36, 0.5);
-  --lt-text: #211C17;
-  --lt-text-secondary: #4A423A;
-  /* WCAG AA (4.5:1+) on the light paper background for muted/ember text. */
-  --lt-text-muted: #655C52;
-  --lt-text-faint: #7E7468;
-  --lt-text-inverse: #FFFFFF;
-  /* Darker ember for text on light backgrounds; keeps brand hue, passes AA. */
-  --lt-ember-text: #B53312;
-  /* Brand ember stays vivid for fills; text uses the darker accessible shade. */
-  --lt-ember-500: #B53312;
-  --lt-ember-50: #FDF3EC;
-  --lt-ember-100: #FBE3D6;
-  --lt-ember-600: #9C2A0E;
-  --lt-success: #2F7A69;
-  --lt-success-dim: rgba(47, 122, 105, 0.10);
-  --lt-warning: #9A7412;
-  --lt-warning-dim: rgba(154, 116, 18, 0.10);
-  --lt-danger: #C23A24;
-  --lt-danger-dim: rgba(194, 58, 36, 0.10);
-  --lt-info: #2F7A69;
-  --lt-info-dim: rgba(47, 122, 105, 0.10);
-  --lt-glass-bg: rgba(255, 253, 249, 0.8);
-  --lt-glass-bg-strong: rgba(247, 244, 238, 0.94);
-  --lt-glass-border: rgba(40, 34, 28, 0.10);
-  --lt-shadow-xs: 0 1px 2px rgba(40, 34, 28, 0.06);
-  --lt-shadow-sm: 0 2px 8px rgba(40, 34, 28, 0.08);
-  --lt-shadow-md: 0 8px 24px rgba(40, 34, 28, 0.10);
-  --lt-shadow-lg: 0 16px 48px rgba(40, 34, 28, 0.14);
+  --lt-obsidian: #F6F2EA;
+  --lt-basalt:   #EFE9DD;
+  --lt-bg:        #F4EFE6;
+  --lt-bg-elev:   #FFFDF8;
+  --lt-surface:   #FFFFFF;
+  --lt-surface-2: #F6F1E8;
+  --lt-surface-3: #ECE5D7;
+  --lt-surface-4: #E0D8C7;
+
+  --lt-border:         rgba(43,37,29,0.10);
+  --lt-border-strong:  rgba(43,37,29,0.18);
+  --lt-border-stronger:rgba(43,37,29,0.30);
+  --lt-border-ember:   rgba(255,77,36,0.45);
+
+  --lt-text:           #1E1A15;
+  --lt-text-secondary: #4A4238;
+  --lt-text-muted:     #6B6255;
+  --lt-text-faint:     #8C8273;
+  --lt-text-inverse:   #FFFFFF;
+
+  --lt-ember-500: #FF4D24;
+  --lt-ember-text: #B23112;
   --lt-on-ember: #FFFFFF;
+
+  --lt-success: #2F7A69;  --lt-success-dim: rgba(47,122,105,0.12);
+  --lt-warning: #9A7412;  --lt-warning-dim: rgba(154,116,18,0.12);
+  --lt-danger:  #C23A24;  --lt-danger-dim:  rgba(194,58,36,0.12);
+  --lt-info:    #2F7A69;  --lt-info-dim:    rgba(47,122,105,0.12);
+
+  --lt-shadow-xs: 0 1px 2px rgba(43,37,29,0.07);
+  --lt-shadow-sm: 0 2px 8px rgba(43,37,29,0.08);
+  --lt-shadow-md: 0 10px 30px rgba(43,37,29,0.10);
+  --lt-shadow-lg: 0 24px 60px rgba(43,37,29,0.14);
 }
 
+/* ---- High contrast ------------------------------------------------------- */
 [data-theme='high-contrast'] {
-  --lt-bg: #060807;
-  --lt-bg-elev: #0C0E0D;
-  --lt-surface: #111311;
-  --lt-surface-2: #171B18;
-  --lt-surface-3: #1F241F;
-  --lt-surface-4: #262C26;
-  --lt-border: rgba(237, 231, 222, 0.16);
-  --lt-border-strong: rgba(237, 231, 222, 0.32);
-  --lt-text: #FFFFFF;
-  --lt-text-secondary: #E0D9CE;
-  --lt-text-muted: #BFB6A9;
-  --lt-text-faint: #9A9187;
-  --lt-focus-ring: 0 0 0 4px rgba(255, 77, 36, 0.45);
-  --lt-glass-bg: rgba(8, 10, 9, 0.88);
-  --lt-glass-bg-strong: rgba(6, 7, 6, 0.94);
+  --lt-bg: #000; --lt-bg-elev: #0A0A0A; --lt-surface: #111; --lt-surface-2: #1A1A1A;
+  --lt-surface-3: #242424; --lt-surface-4: #2E2E2E;
+  --lt-border: rgba(255,255,255,0.25); --lt-border-strong: rgba(255,255,255,0.45);
+  --lt-text: #FFF; --lt-text-secondary: #E6E6E6; --lt-text-muted: #C4C4C4; --lt-text-faint: #9E9E9E;
+  --lt-focus-ring: 0 0 0 3px rgba(255,77,36,0.6);
 }
-
-[data-density='compact'] { --lt-space-2: 0.35rem; --lt-space-3: 0.5rem; --lt-space-4: 0.75rem; --lt-space-5: 1rem; --lt-space-6: 1.125rem; --lt-space-8: 1.5rem; }
-[data-density='comfortable'] { --lt-space-4: 1.25rem; --lt-space-5: 1.5rem; --lt-space-6: 1.75rem; --lt-space-8: 2.25rem; }
-[data-density='spacious'] { --lt-space-4: 1.5rem; --lt-space-5: 1.75rem; --lt-space-6: 2rem; --lt-space-8: 2.75rem; }

@@ -40,8 +40,11 @@ export function getDocker() {
 }
 
 export const DATA_ROOT = config.dataRoot || '/var/lib/trycord-light';
-export const instanceDir = (instanceId) => path.join(DATA_ROOT, 'instances', instanceId.replace(/[^A-Za-z0-9_-]/g, ''));
-export const volumeDir = (instanceId, index) => path.join(instanceDir(instanceId), `volume-${index}`);
+// Normalize separators: Docker binds always use POSIX-style paths, even on
+// Windows hosts, and volume roots live under <dataRoot>/instances/<id>/.
+const posix = (p) => String(p).replace(/\\/g, '/');
+export const instanceDir = (instanceId) => posix(path.join(DATA_ROOT, 'instances', instanceId.replace(/[^A-Za-z0-9_-]/g, '')));
+export const volumeDir = (instanceId, index) => posix(path.join(instanceDir(instanceId), `volume-${index}`));
 
 export function ensureDirs() {
   fs.mkdirSync(path.join(DATA_ROOT, 'instances'), { recursive: true });
@@ -62,12 +65,14 @@ export function teamSubnet(teamId, offset = 0) {
   for (let i = 0; i < value.length; i++) hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
   const n = (hash + offset * 7919) >>> 0;
   const base = process.env.LIGHT_NET_BASE || 'auto';
-  if (base === '10') return `10.${60 + (n % 180)}.${(n >> 8) % 256}.0/24`;
-  if (base === '172') return `172.${16 + (n % 16)}.${(n >> 8) % 256}.0/24`;
+  // n is unsigned 32-bit; use logical shifts (>>>) so octets stay in 0-255.
+  const octetB = (n >>> 8) % 256;
+  if (base === '10') return `10.${60 + (n % 180)}.${octetB}.0/24`;
+  if (base === '172') return `172.${16 + (n % 16)}.${octetB}.0/24`;
   // auto: rotate across 10.x, 172.16-31.x, 192.168.x by attempt
   const range = offset % 3;
-  if (range === 0) return `10.${60 + (n % 180)}.${(n >> 8) % 256}.0/24`;
-  if (range === 1) return `172.${16 + (n % 16)}.${(n >> 8) % 256}.0/24`;
+  if (range === 0) return `10.${60 + (n % 180)}.${octetB}.0/24`;
+  if (range === 1) return `172.${16 + (n % 16)}.${octetB}.0/24`;
   return `192.168.${n % 256}.0/24`;
 }
 
@@ -188,7 +193,7 @@ export function buildContainerConfig(payload) {
   const binds = [];
   (volumes || []).forEach((volume, index) => {
     const hostPath = volumeDir(instanceId, String(index));
-    binds.push(`${hostPath}:${volume.path}`);
+    binds.push(`${hostPath}:${posix(volume.path || '/data')}`);
   });
   const { exposedPorts, portBindings } = buildPortBindings(ports);
   const config = {
@@ -242,7 +247,7 @@ function assertContainerConfig(config) {
   if (hc.Privileged) throw Object.assign(new Error('privileged_containers_forbidden'), { status: 400 });
   if (['host', 'none'].includes(hc.NetworkMode)) throw Object.assign(new Error('host_namespace_forbidden'), { status: 400 });
   for (const bind of hc.Binds || []) {
-    const src = String(bind).split(':')[0];
+    const src = posix(String(bind).split(':')[0]);
     if (['/', '/var/run/docker.sock', '/proc', '/sys', '/dev'].includes(src)) throw Object.assign(new Error('host_mount_forbidden'), { status: 400 });
   }
   if (!(hc.CapDrop || []).includes('ALL')) throw Object.assign(new Error('capdrop_all_required'), { status: 400 });
@@ -353,11 +358,12 @@ export function tunnelContainerName(domainId) {
   return `lt-tunnel-${String(domainId || 'default').replace(/[^A-Za-z0-9_-]/g, '').slice(-24)}`;
 }
 
-export function buildTunnelConfig({ domainId, token, hostname, tunnelId, image }) {
+export function buildTunnelConfig({ domainId, teamId, token, hostname, tunnelId, image }) {
   if (!token) throw Object.assign(new Error('tunnel_token_required'), { status: 400 });
+  const owner = domainId || teamId || 'default';
   return {
     Image: image || process.env.LIGHT_RUNTIME_IMAGE || 'trycord/light-runtime:1.0.0',
-    name: tunnelContainerName(domainId),
+    name: tunnelContainerName(owner),
     // cloudflared requires global flags BEFORE the subcommand. Placing
     // --no-autoupdate after `tunnel` makes it interpret it as an invalid
     // subcommand and the connector crash-loops.
@@ -366,7 +372,9 @@ export function buildTunnelConfig({ domainId, token, hostname, tunnelId, image }
     Labels: { 'lt.tunnel': 'cloudflare', 'lt.domain': domainId || '', 'lt.hostname': String(hostname || '').slice(0, 100),
       'lt.tunnel-id': String(tunnelId || '').slice(0, 100) },
     HostConfig: {
-      NetworkMode: 'host',
+      // Never host networking: cloudflared reaches the workload on its own
+      // per-team network (and Cloudflare over the public internet).
+      NetworkMode: networkName(owner),
       // Restart on failure with a cap. Clean exits (e.g. a bot missing its
       // token) must not loop forever; repeated crashes stop after N attempts.
       RestartPolicy: { Name: 'on-failure', MaximumRetryCount: 5 },

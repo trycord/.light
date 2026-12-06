@@ -68,6 +68,7 @@ async function post(path, body, retries = 2) {
 }
 
 let consecutiveHeartbeatFailures = 0;
+let consecutiveHealthReportFailures = 0;
 async function heartbeat() {
   try {
     const metrics = await hostMetrics();
@@ -76,7 +77,10 @@ async function heartbeat() {
     consecutiveHeartbeatFailures = 0;
   } catch (error) {
     consecutiveHeartbeatFailures++;
-    console.error(`[agent] heartbeat failed (${consecutiveHeartbeatFailures}):`, error.message);
+    // Avoid log spam: emit on first failure then periodically, not every tick.
+    if (consecutiveHeartbeatFailures === 1 || consecutiveHeartbeatFailures % 10 === 0) {
+      console.error(`[agent] heartbeat failed (${consecutiveHeartbeatFailures}):`, error.message);
+    }
     // Only report unhealthy after sustained failure (control plane may be restarting).
     if (consecutiveHeartbeatFailures >= 3) {
       try { await post('/api/agent/health', { ok: false }); } catch { /* ignore */ }
@@ -90,8 +94,8 @@ async function reportHealth() {
     if (!response.ok) return;
     const list = (await response.json()).instances || [];
     const reports = await Promise.all(list.map(async (i) => ({ instanceId: i.id, ...(await containerHealth(i.id)) })));
-    await post('/api/agent/instances/health', { instances: reports });
-  } catch (error) { console.error('[agent] health report failed:', error.message); }
+    await post('/api/agent/instances/health', { instances: reports }); consecutiveHealthReportFailures = 0;
+  } catch (error) { consecutiveHealthReportFailures++; if (consecutiveHealthReportFailures === 1 || consecutiveHealthReportFailures % 10 === 0) console.error('[agent] health report failed:', error.message); }
 }
 
 async function reportResult(commandId, result, status) {

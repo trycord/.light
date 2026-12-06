@@ -1,23 +1,74 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Legal — .light</title><meta name="description" content="Legal information for .light.">
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/marketing.css">
-<link rel="stylesheet" href="/styles/premium.css">
-<script type="module" src="/js/theme.js"></script><script src="/js/brand-sync.js"></script>
-</head><body><div id="site"><div style="padding:90px 22px;text-align:center;color:var(--lt-text-muted)">Loading…</div></div>
-<script type="module">
-import { page, esc } from '/js/marketing-shell.js';
-const b=await page({ title:'Legal', active:'platform', eyebrow:'Legal', heading:'Terms, privacy and attribution.', lede:'' });
-const content=`<div class="mkt-faq">
-  <details open><summary>Terms of service</summary><p>Accounts are personal. Do not use the platform to host unlawful content or to interfere with other tenants. Resources are granted by your purchased plan; the platform may suspend a service that violates these terms or threatens infrastructure stability.</p></details>
-  <details><summary>Privacy</summary><p>We store only the data required to operate your account and services: account details, orders, service configuration and operational logs. Payment card details are handled by the payment provider, never by this platform.</p></details>
-  <details><summary>Ownership & attribution</summary><p>${esc(b.attribution||'.light is a Trycord product')}. The ownership watermark is embedded in the software and cannot be removed by white-label configuration.</p></details>
-  <details><summary>Billing</summary><p>Prices, taxes and billing intervals are calculated server-side from the published catalogue. Services are created only after payment is confirmed by the provider.</p></details>
-</div>
-<p class="muted" style="margin-top:20px">Operator: please replace these draft clauses with your jurisdiction-specific legal text before production use.</p>`;
-document.querySelector('.mkt-section').innerHTML=content;
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Legal · .light</title>
+<meta name="description" content="Terms, privacy and acceptable use for .light.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
+<script type="module" src="/js/theme.js"></script>
+<script src="/js/brand-sync.js"></script>
+<script type="module" src="/js/site.js"></script>
+
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container lt-prose">
+    <span class="lt-kicker">Legal</span><h1 style="margin:10px 0 16px">Terms, privacy &amp; acceptable use</h1>
+    <p class="muted">The following summarizes the terms for using .light. Operators self-hosting this software are responsible for their own legal terms; this text is a starting draft.</p>
+    <h2>Service</h2><p>.light provides hosting infrastructure. You are responsible for the content and workloads you deploy and for complying with applicable law.</p>
+    <h2>Acceptable use</h2><p>No illegal content, no infringement, no malware, no abuse or denial-of-service, no reselling isolation, no attempts to escape sandboxing or access other tenants.</p>
+    <h2>Accounts</h2><p>Keep credentials secure, use a strong password, enable 2FA. You are responsible for activity under your account.</p>
+    <h2>Billing</h2><p>Prices are shown before purchase and resolved server-side. Payment depends on configured providers; manual activation requires administrator approval. Nothing is marked paid without confirmation.</p>
+    <h2>Privacy</h2><p>We store account, team, service, audit and billing data needed to operate the platform. Secrets are stored securely and never returned in plain text. Operators control their own data.</p>
+    <h2>Ownership</h2><p>.light is a Trycord product. You retain rights to your own content; the platform retains rights to the software.</p>
+  </div></section></main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

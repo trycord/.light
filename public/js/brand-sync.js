@@ -1,6 +1,5 @@
-// .light — shared brand bootstrap for every public/static page.
-// Applies operator branding to the document shell. Ownership attribution is
-// embedded server-side and is never modified here.
+// Apply operator branding to the document shell. Ownership attribution embedded
+// server-side is never modified here. Keeps accessible theme tokens intact.
 (function () {
   fetch('/api/branding').then((r) => r.json()).then((b) => {
     if (!b) return;
@@ -12,8 +11,6 @@
       link.href = favicon;
     }
     const root = document.documentElement;
-    // Keep configured brand colours for decorative fills, but never override
-    // the theme's accessible text tokens — doing so broke light-theme contrast.
     if (b.primaryColor) root.style.setProperty('--lt-brand-primary', b.primaryColor);
     if (b.accentColor) root.style.setProperty('--lt-brand-accent', b.accentColor);
     if (b.product) root.setAttribute('data-product', b.product);

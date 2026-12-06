@@ -1,139 +1,162 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>.light — Universal Hosting Platform</title>
-<meta name="description" content=".light is a universal hosting platform for game servers, applications, websites, bots and databases. Real infrastructure, effortless control.">
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/utilities.css"><link rel="stylesheet" href="/styles/site.css">
-<link rel="stylesheet" href="/styles/marketing.css"><link rel="stylesheet" href="/styles/masterpiece.css">
-<link rel="stylesheet" href="/styles/premium.css">
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>.light · Universal hosting platform</title>
+<meta name="description" content="Universal hosting for game servers, applications, websites, bots and databases. Real infrastructure, one panel, automatic provisioning on isolated Debian containers.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
 <script type="module" src="/js/theme.js"></script>
 <script src="/js/brand-sync.js"></script>
-</head><body>
-<div id="site"><div style="padding:100px 22px;text-align:center;color:var(--lt-text-muted)">Loading .light…</div></div>
-<script type="module">
-import { esc, loadBranding, FAQS } from '/js/site.js';
-import api from '/js/api.js';
+<script type="module" src="/js/site.js"></script>
 
-const b = await loadBranding();
-const product = esc(b.product || '.light');
-let products = [], plans = [];
-try { products = (await api.products()).products || []; } catch {}
-try { plans = (await api.plans()).plans || []; } catch {}
-
-const nav = `<a class="mkt-skip" href="#main">Skip to content</a><nav class="mkt-nav"><div class="mkt-nav-in">
-  <a href="/" class="mkt-logo"><span style="color:var(--lt-ember-500)">◆</span>${product}</a>
-  <div class="mkt-links" id="mktLinks">
-    <a href="/hosting">Hosting</a><a href="/pricing">Plans</a><a href="/configure">Build your own</a>
-    <a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a>
-  </div>
-  <div class="mkt-cta"><button class="lt-icon-btn" data-theme-toggle title="Toggle theme" aria-label="Toggle theme">☀</button>
-    <a class="lt-btn lt-btn-ghost lt-btn-sm" href="/login">Sign in</a>
-    <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a></div>
-  <button class="mkt-burger" id="burger" aria-label="Open menu" aria-expanded="false">☰</button>
-</div></nav>`;
-
-const hero = `<section class="mp-hero"><div class="mp-hero-grid">
-  <div class="mp-reveal in">
-    <span class="mp-badge"><span class="pulse"></span> Universal hosting · Powered by Shade</span>
-    <h1 class="mp-title">Infrastructure,<br><span class="accent">without the weight.</span></h1>
-    <p class="mp-lede">Deploy game servers, applications, websites, bots and databases in one place. You choose what to host — ${product} and Shade handle the Debian runtime, resources, networking and health checks underneath.</p>
-    <div class="mp-actions"><a class="mp-btn mp-btn-primary" href="/hosting">Explore hosting <span>→</span></a>
-      <a class="mp-btn mp-btn-ghost" href="/pricing">Compare plans</a></div>
-    <div class="mp-proof">
-      <div><b>Debian</b><span>base images</span></div>
-      <div><b>Isolated</b><span>containers</span></div>
-      <div><b>Real</b><span>resource limits</span></div>
-      <div><b>Your</b><span>domain & SSL</span></div>
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
     </div>
   </div>
-  <div class="mp-console mp-reveal in">
-    <div class="mp-console-bar"><div class="dots"><i></i><i></i><i></i></div><span class="title">how it works</span><span class="live">● infrastructure, handled</span></div>
-    <div class="mp-console-body" style="gap:12px">
-      <div class="mp-svc" style="grid-template-columns:auto 1fr"><span class="led" style="background:var(--lt-ember-500);box-shadow:0 0 12px var(--lt-ember-500)"></span><div><div class="name">01 · Pick your product</div><div class="sub">Game server, website, bot or database — choose what to host</div></div></div>
-      <div class="mp-svc" style="grid-template-columns:auto 1fr"><span class="led" style="background:var(--lt-mineral);box-shadow:0 0 12px var(--lt-mineral)"></span><div><div class="name">02 · Shade provisions</div><div class="sub">Isolated Debian container, plan-granted resources, runtime installed</div></div></div>
-      <div class="mp-svc" style="grid-template-columns:auto 1fr"><span class="led"></span><div><div class="name">03 · Manage & monitor</div><div class="sub">Console, files, domains, backups and live metrics from one panel</div></div></div>
+</header>
+<main id="main">
+<section class="lt-hero">
+  <div class="lt-container lt-hero-grid lt-hero-single">
+    <div class="lt-hero-copy">
+      <span class="lt-eyebrow"><span class="lt-dot"></span> Universal hosting platform</span>
+      <h1>One panel for every workload you run.</h1>
+      <p class="lt-hero-lede">Deploy game servers, applications, websites, bots and databases. Pick a product, choose a plan, and .light provisions an isolated Debian container with your runtime, resources, domains and backups already wired up.</p>
+      <div class="lt-hero-actions">
+        <a class="lt-btn lt-btn-primary lt-btn-lg" href="/hosting">Browse hosting</a>
+        <a class="lt-btn lt-btn-secondary lt-btn-lg" href="/pricing">See pricing</a>
+      </div>
+      <div class="lt-hero-meta">
+        <span><strong>Debian</strong> base images</span>
+        <span><strong>Per-service</strong> isolation</span>
+        <span><strong>Real</strong> resource limits</span>
+        <span><strong>Automatic</strong> provisioning</span>
+      </div>
     </div>
-    <div class="mp-console-foot"><span>No Docker knowledge required</span><span>powered by Shade</span></div>
+
   </div>
-</div></section>`;
+</section>
 
-const catalogue = `<section class="mkt-section mp-reveal" id="products"><div class="mp-section-head">
-  <span class="mp-kicker">Hosting marketplace</span>
-  <h2 class="mp-h2">Find the right place for your workload.</h2>
-  <p class="mp-p">Every product is a real hosted service with predefined plans. Pick one and ${product} provisions it automatically.</p>
-</div><div class="mkt-grid">${products.length ? products.map(p=>`<a class="mp-card" href="/product?id=${esc(p.slug||p.id)}" style="text-decoration:none;color:inherit">
-  <div class="mp-ico">${esc(p.icon||'◈')}</div><h3>${esc(p.name)}</h3><p>${esc(p.shortDescription||'')}</p>
-  <span class="mp-link">Explore plans →</span></a>`).join('') : '<p class="lt-meta">Products are being prepared. Check back shortly.</p>'}</div></section>`;
+<section class="lt-section-sm">
+  <div class="lt-container">
+    <div class="lt-trust">
+      <div><b>Debian Bookworm</b><span>pinned base images</span></div>
+      <div><b>Hardened defaults</b><span>no privileged containers</span></div>
+      <div><b>Resource limits</b><span>CPU · RAM · disk granted by plan</span></div>
+      <div><b>Live operations</b><span>console · files · metrics · backups</span></div>
+    </div>
+  </div>
+</section>
 
-const strip = `<section class="mp-strip"><div class="mp-strip-grid">
-  <div><span>Debian</span><b>Every workload</b></div>
-  <div><span>Isolation</span><b>Per service</b></div>
-  <div><span>Provisioning</span><b>Automatic</b></div>
-  <div><span>Attribution</span><b>Trycord</b></div>
-</div></section>`;
+<section class="lt-section">
+  <div class="lt-container">
+    <div class="lt-section-head">
+      <span class="lt-kicker">What you can host</span>
+      <h2>A universal platform, not a niche wrapper.</h2>
+      <p>Every product is a real hosted service with predefined plans. .light provisions it automatically; you manage it from one place.</p>
+    </div>
+    <div class="lt-product-grid" data-catalogue>
+      <a class="lt-product" href="/hosting/games"><span class="cat">Game servers</span><h3>Minecraft, Valheim, Rust and more</h3><p>Persistent volumes, mods, scheduled restarts, SRV records and one-click updates.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/web"><span class="cat">Applications</span><h3>Node, Python, PHP, Go, Java and beyond</h3><p>Isolated Debian containers, exact runtime versions, environment variables, domains and TLS.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/websites"><span class="cat">Websites</span><h3>Static, CMS and storefronts</h3><p>Serve a site from version control or upload files, attach your domain, get automatic SSL.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/bots"><span class="cat">Bots</span><h3>Discord, Telegram and automation</h3><p>Long-running workers with restarts, logs and persistent storage for your token-backed services.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting/databases"><span class="cat">Databases</span><h3>PostgreSQL, MySQL, Redis, MongoDB</h3><p>Managed-style data services in isolated containers with backups and private networking.</p><span class="lt-link">View plans</span></a>
+      <a class="lt-product" href="/hosting"><span class="cat">Universal runtime</span><h3>Anything that runs on Linux</h3><p>A pinned Debian image with 20+ runtimes and versions; bring your own app, we hold the infrastructure.</p><span class="lt-link">View plans</span></a>
+    </div>
+  </div>
+</section>
 
-const steps = [
-  ['Choose a product','Browse real hosting products and pick a plan that fits.'],
-  ['Configure','Select only the software options your product supports.'],
-  ['Checkout','Server-side pricing and verified payment confirmation.'],
-  ['Go live','Shade provisions the container, installs software and health-checks it.'],
-];
-const flow = `<section class="mkt-section mp-reveal"><div class="mkt-split">
-  <div><span class="mp-kicker">How it works</span><h2 class="mp-h2">From purchase to running service, automatically.</h2>
-    <div class="mkt-steps">${steps.map((s,i)=>`<div class="mkt-step"><div><b>${s[0]}</b><span>${s[1]}</span></div></div>`).join('')}</div></div>
-  <div class="mp-console"><div class="mp-console-bar"><div class="dots"><i></i><i></i><i></i></div><span class="title">provisioning pipeline</span><span class="live">→ workload</span></div>
-    <div class="mp-console-body">${steps.map((s,i)=>`<div class="mp-svc"><span class="led" style="background:${i===3?'var(--lt-success)':'var(--lt-ember-500)'};box-shadow:none"></span><div><div class="name">${s[0]}</div><div class="sub">step ${String(i+1).padStart(2,'0')}</div></div></div>`).join('')}</div></div>
-</div></section>`;
+<section class="lt-section" style="background:var(--lt-bg-elev);border-top:1px solid var(--lt-border);border-bottom:1px solid var(--lt-border)">
+  <div class="lt-container">
+    <div class="lt-section-head">
+      <span class="lt-kicker">How it works</span>
+      <h2>From choice to running service, automatically.</h2>
+      <p>No Docker knowledge, no manual setup. Four steps from marketplace to live workload.</p>
+    </div>
+    <div class="lt-steps">
+      <div class="lt-step"><span class="num">01</span><h3>Choose a product</h3><p>Pick a hosting product and a plan. Pricing is resolved on the server; client estimates are never trusted.</p></div>
+      <div class="lt-step"><span class="num">02</span><h3>Configure</h3><p>Select only the runtime and options your product supports. Incompatible choices are rejected.</p></div>
+      <div class="lt-step"><span class="num">03</span><h3>Checkout</h3><p>Pay, or use administrator-approved manual activation when no payment provider is configured.</p></div>
+      <div class="lt-step"><span class="num">04</span><h3>Go live</h3><p>Shade provisions the isolated container, installs software, health-checks it and reports real state.</p></div>
+    </div>
+  </div>
+</section>
 
-const pricing = `<section class="mkt-section mp-reveal" id="pricing"><div class="mp-section-head">
-  <span class="mp-kicker">Plans</span><h2 class="mp-h2">Simple plans. Real allocations.</h2>
-  <p class="mp-p">Resources are granted by your plan — not configured in a browser.</p></div>
-  <div class="mkt-grid">${plans.length?plans.slice(0,4).map(p=>`<div class="mp-card" style="${p.featured?'border-color:var(--lt-border-ember)':''}">
-    ${p.featured?'<span class="mp-kicker">Featured</span>':''}
-    <h3 style="margin-top:10px">${esc(p.name)}</h3><div style="font-size:28px;font-weight:800;color:var(--lt-ember-500);margin:10px 0;letter-spacing:-.04em">${p.priceMonthly?'$'+(p.priceMonthly/100).toFixed(0)+'<small style="font-size:13px;font-weight:500;color:var(--lt-text-muted)">/mo</small>':'Free'}</div>
-    <p>${esc(p.memoryMb)} MB RAM · ${esc(p.cpuCores)} vCPU · ${esc(p.diskGb)} GB storage</p>
-    <a class="mp-link" href="/checkout?plan=${encodeURIComponent(p.id)}">Choose ${esc(p.name)} →</a></div>`).join('') : '<p class="lt-meta">No plans are published yet.</p>'}</div>
-  <p style="margin-top:18px"><a class="mp-btn mp-btn-ghost" href="/configure">Build your own plan</a></p>
-</section>`;
+<section class="lt-section">
+  <div class="lt-container">
+    <div class="lt-section-head">
+      <span class="lt-kicker">Operations</span>
+      <h2>Everything you need to run it, built in.</h2>
+      <p>Provisioning is only the start. .light gives you the controls a real hosting product has.</p>
+    </div>
+    <div class="lt-grid lt-grid-3">
+      <div class="lt-feature"><h3>Console &amp; logs</h3><p>Send commands, stream output, inspect and clear logs from the browser. No SSH required.</p></div>
+      <div class="lt-feature"><h3>File manager</h3><p>Browse, read, edit, upload and download files inside each service, with a clean tree.</p></div>
+      <div class="lt-feature"><h3>Backups &amp; restore</h3><p>Create snapshots on demand or on a schedule; restore in one click. Host paths are never exposed.</p></div>
+      <div class="lt-feature"><h3>Domains &amp; TLS</h3><p>Attach custom domains, verify DNS, provision certificates. Per-project subdomains included.</p></div>
+      <div class="lt-feature"><h3>Live metrics</h3><p>CPU, memory, disk and network sampled from the running container, shown as real time series.</p></div>
+      <div class="lt-feature"><h3>Schedules</h3><p>Cron-based restarts, backups and commands per service, evaluated against your workloads.</p></div>
+      <div class="lt-feature"><h3>Teams &amp; roles</h3><p>Invite collaborators with role-based access. Granular permissions and full audit trail.</p></div>
+      <div class="lt-feature"><h3>Deployments</h3><p>Deploy from GitHub with HMAC-verified webhooks, version history and one-click rollback.</p></div>
+      <div class="lt-feature"><h3>Health checks</h3><p>Real container state reconciled continuously; services report health back to the panel.</p></div>
+    </div>
+  </div>
+</section>
 
-const faq = `<section class="mkt-section mkt-faq mp-reveal"><div class="mp-section-head"><span class="mp-kicker">Questions</span><h2 class="mp-h2">Good to know.</h2></div>
-  ${FAQS.map(f=>`<details><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('')}
-</section>`;
-
-const foot = `<section class="mp-cta"><h2>Ready when you are.</h2><p>Choose a plan and let ${product} handle the infrastructure.</p>
-  <div class="mp-actions" style="justify-content:center"><a class="mp-btn mp-btn-primary" href="/hosting">Browse hosting</a><a class="mp-btn mp-btn-ghost" href="/docs">Read the docs</a></div></section>
-<footer class="mkt-foot"><div class="mkt-foot-in">
-  <div><a href="/" class="mkt-logo" style="margin-bottom:12px"><span style="color:var(--lt-ember-500)">◆</span>${product}</a>
-    <p class="muted" style="max-width:280px">${esc(b.tagline||'Universal hosting platform')}. Built by Trycord, powered by Shade.</p>
-    <div style="font-size:11px;color:var(--lt-text-muted);margin-top:12px">Theme: <a href="#" data-theme-set="system">System</a> · <a href="#" data-theme-set="light">Light</a> · <a href="#" data-theme-set="dark">Dark</a></div></div>
-  <div><h4>Platform</h4><a href="/hosting">Hosting</a><a href="/pricing">Plans</a><a href="/features">Features</a><a href="/docs">Documentation</a></div>
-  <div><h4>Company</h4><a href="/about">About</a><a href="/contact">Contact</a><a href="/legal">Legal</a></div>
-  <div><h4>Account</h4><a href="/login">Dashboard</a><a href="/login#register">Create account</a></div>
-</div><div class="mkt-foot-in mkt-wm">
-  <span>${esc(b.attribution||'.light is a Trycord product')} · © 2026 Trycord</span>
-  <span><a href="https://trycord.dev" target="_blank">POWERED BY TRYCORD</a> · <span class="lt-wm-mark">ΔΓΟ</span></span>
-</div></footer>`;
-
-document.getElementById('site').innerHTML = nav + hero + catalogue + strip + flow + pricing + faq + foot;
-document.getElementById('main')?.setAttribute('id','main');
-document.querySelector('.mkt-section')?.setAttribute('id','main');
-
-// Mobile nav
-const burger = document.getElementById('burger');
-burger?.addEventListener('click',()=>{
-  const open = document.getElementById('mktLinks')?.classList.toggle('open');
-  burger.setAttribute('aria-expanded', open ? 'true':'false');
-});
-document.querySelectorAll('[data-theme-set]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();window.__LT_THEME__?.set(el.dataset.themeSet);}));
-
-// Scroll reveal (respects reduced motion via CSS)
-if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const io = new IntersectionObserver((entries)=>{for(const en of entries) if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}},{threshold:.12});
-  document.querySelectorAll('.mp-reveal').forEach(el=>io.observe(el));
-}
-</script>
-</body></html>
+<section class="lt-section-sm">
+  <div class="lt-container">
+    <div class="lt-cta">
+      <h2>Start hosting in minutes.</h2>
+      <p>Create an account, pick a product, and let .light handle the infrastructure. No credit card required on the Free plan.</p>
+      <div class="lt-hero-actions"><a class="lt-btn lt-btn-primary lt-btn-lg" href="/register">Create account</a><a class="lt-btn lt-btn-secondary lt-btn-lg" href="/hosting">Browse hosting</a></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

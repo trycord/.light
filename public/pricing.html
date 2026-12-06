@@ -1,35 +1,98 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Plans & pricing — .light</title><meta name="description" content="Compare .light hosting plans and pricing.">
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/marketing.css">
-<link rel="stylesheet" href="/styles/premium.css">
-<script type="module" src="/js/theme.js"></script><script src="/js/brand-sync.js"></script>
-</head><body><div id="site"><div style="padding:90px 22px;text-align:center;color:var(--lt-text-muted)">Loading plans…</div></div>
-<script type="module">
-import api from '/js/api.js';
-import { page, esc, emptyBox } from '/js/marketing-shell.js';
-const interval=new URLSearchParams(location.search).get('interval')==='yearly'?'yearly':'monthly';
-let plans=[];try{plans=(await api.plans(interval)).plans||[];}catch{}
-const content=`<div style="display:flex;justify-content:flex-end;margin-bottom:20px">
-  <div class="lt-auth-tabs" style="margin:0;width:auto" role="group" aria-label="Billing interval">
-    <a class="lt-auth-tab ${interval==='monthly'?'active':''}" href="/pricing?interval=monthly">Monthly</a>
-    <a class="lt-auth-tab ${interval==='yearly'?'active':''}" href="/pricing?interval=yearly">Yearly</a></div></div>
-<div class="mkt-grid">${plans.length?plans.map(p=>`<div class="mkt-card" style="${p.featured?'border-color:var(--lt-border-ember)':''}">
-  ${p.featured?'<span class="lt-badge lt-badge-ember">Featured</span>':''}
-  <h3 style="margin-top:10px">${esc(p.name)}</h3><p>${esc(p.description||'')}</p>
-  <div class="price">${p.price?'$'+(p.price/100).toFixed(2):'Free'}<small style="font-size:12px;color:var(--lt-text-muted)">/${interval==='yearly'?'yr':'mo'}</small></div>
-  <ul style="font-size:13px;color:var(--lt-text-secondary);line-height:1.9;padding-left:18px">
-    <li>${p.memoryMb} MB RAM</li><li>${p.cpuCores} vCPU</li><li>${p.diskGb} GB storage</li><li>${p.instances} services</li>
-    ${(p.features||[]).map(f=>`<li>✓ ${esc(f)}</li>`).join('')}</ul>
-  <a class="lt-btn ${p.featured?'lt-btn-primary':'lt-btn-secondary'}" href="/checkout?plan=${encodeURIComponent(p.id)}&interval=${interval}">Choose ${esc(p.name)}</a>
-</div>`).join(''):emptyBox('No plans configured','The operator has not published any plans yet.')}</div>
-<div style="text-align:center;margin-top:30px"><a class="lt-btn lt-btn-secondary" href="/configure">Build your own plan</a></div>`;
-await page({ title:'Plans & pricing', active:'pricing', eyebrow:'Plans',
-  heading:'Simple plans. Real resources.',
-  lede:'Every plan grants a fixed allocation. Your service is provisioned automatically after checkout — no infrastructure decisions required.',
-  content });
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing · .light</title>
+<meta name="description" content="Simple, transparent plans. CPU, RAM and disk granted by your plan, resolved server-side. Start on the Free plan; define your own in admin.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
+<script type="module" src="/js/theme.js"></script>
+<script src="/js/brand-sync.js"></script>
+<script type="module" src="/js/site.js"></script>
+
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing" aria-current="page">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container">
+    <span class="lt-kicker">Pricing</span>
+    <h1 style="font-size:var(--lt-text-3xl);margin:10px 0 8px">Simple plans. Real allocations.</h1>
+    <p class="muted" style="max-width:560px">Resources are granted by your plan, not configured in a browser. Pricing is always resolved on the server.</p>
+
+    <div class="lt-pricing" style="margin-top:40px">
+      <div class="lt-price featured">
+        <span class="flag">Included</span>
+        <h3>Free</h3><p class="desc">Get started on real infrastructure.</p>
+        <div class="amount">$0<small>/mo</small></div><div class="per">No credit card required</div>
+        <ul><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> 1 vCPU</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> 512 MB RAM</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> 4 GB storage</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Console, files, backups</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Custom domain + SSL</li></ul>
+        <a class="lt-btn lt-btn-primary lt-btn-block" href="/register">Create account</a>
+      </div>
+      <div class="lt-price">
+        <h3>Your own plan</h3><p class="desc">Define plans in the admin Plan maker.</p>
+        <div class="amount">—</div><div class="per">Set by your workspace admin</div>
+        <ul><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Custom CPU / RAM / disk</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Per-product pricing</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Same hardened runtime</li></ul>
+        <a class="lt-btn lt-btn-secondary lt-btn-block" href="/login#/admin">Administration</a>
+      </div>
+      <div class="lt-price">
+        <h3>Build your own</h3><p class="desc">Compose a plan from primitives.</p>
+        <div class="amount">—</div><div class="per">Opt-in · server-validated</div>
+        <ul><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Choose runtime + version</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Server-authoritative pricing</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Validated combinations</li></ul>
+        <a class="lt-btn lt-btn-secondary lt-btn-block" href="/configure">Build your own</a>
+      </div>
+    </div>
+
+    <div class="lt-section-head" style="margin-top:64px"><span class="lt-kicker">Always included</span><h2 style="font-size:var(--lt-text-2xl)">No hidden infrastructure tax.</h2></div>
+    <div class="lt-grid lt-grid-3">
+      <div class="lt-feature"><h3>No per-seat surcharge</h3><p>Plans are per workspace, not per login. Invite your team.</p></div>
+      <div class="lt-feature"><h3>No Dockerfile requirement</h3><p>Isolated builds; customers never mount a Docker socket.</p></div>
+      <div class="lt-feature"><h3>Honest reporting</h3><p>When a provider is unconfigured, .light says so instead of faking success.</p></div>
+    </div>
+  </div></section></main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

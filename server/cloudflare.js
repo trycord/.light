@@ -376,7 +376,12 @@ export async function tokenCapabilities() {
 }
 
 export function allTunnels() {
-  return getDb().prepare("SELECT id, domain, instance_id, tunnel_id, tunnel_status, ssl_status, updated_at FROM domains WHERE tunnel_id IS NOT NULL OR tunnel_status != 'pending' ORDER BY updated_at DESC").all()
+  return getDb().prepare(
+    "SELECT d.id, d.domain, d.instance_id, d.tunnel_id, d.tunnel_status, d.ssl_status, d.updated_at, i.node_id " +
+    "FROM domains d LEFT JOIN instances i ON i.id = d.instance_id " +
+    "WHERE d.tunnel_id IS NOT NULL OR d.tunnel_status != 'pending' ORDER BY d.updated_at DESC"
+  ).all()
     .map(d => ({ domainId: d.id, hostname: d.domain, instanceId: d.instance_id, tunnelId: d.tunnel_id,
-      status: d.tunnel_status, sslStatus: d.ssl_status, updatedAt: d.updated_at }));
+      // Per-node tunnel state; never expose tunnel secrets (tunnelToken/token).
+      nodeId: d.node_id || 'node-01', status: d.tunnel_status, sslStatus: d.ssl_status, updatedAt: d.updated_at }));
 }

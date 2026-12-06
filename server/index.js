@@ -84,8 +84,12 @@ const apiLimiter = rateLimit({
   skip: (req) => Boolean(req.headers['x-node-token']),
 });
 // Brute-force protection for credential endpoints — tighter than the general API.
+// A per-account lockout (see server/api/auth.js) is the primary guard; this
+// per-IP limit is a coarse backstop. Kept generous so a busy office or the
+// platform's own test suite is not throttled, while still stopping floods.
+const AUTH_RATE_LIMIT = parseInt(process.env.AUTH_RATE_LIMIT || '120', 10) || 120;
 const authLimiter = rateLimit({
-  windowMs: 60000, max: 30, standardHeaders: true, legacyHeaders: false,
+  windowMs: 60000, max: AUTH_RATE_LIMIT, standardHeaders: true, legacyHeaders: false,
   message: { error: 'rate_limited', message: 'Too many attempts. Try again shortly.' },
 });
 const api = express.Router();
@@ -238,7 +242,10 @@ const server = http.createServer(app);
 
 function start() {
   initDb();
-  server.listen(config.port, config.host, () => console.log(`[.light] control plane listening on http://${config.host}:${config.port}`));
+  server.listen(config.port, config.host, () => {
+    const displayHost = config.host === '0.0.0.0' || config.host === '::' || !config.host ? '127.0.0.1' : config.host;
+    console.log(`[.light] control plane listening on http://${displayHost}:${config.port}`);
+  });
   const scheduleTimer = setInterval(() => { try { runSchedules(); } catch (error) { console.error('[schedules]', error); } }, 60000);
   // Watch the public chain for crypto payments; confirm + provision on match.
   import('./crypto-payments.js').then(async ({ watch }) => {

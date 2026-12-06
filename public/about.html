@@ -1,23 +1,77 @@
-<!DOCTYPE html><html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>About — .light</title><meta name="description" content="About the .light hosting platform.">
-<link rel="icon" href="/assets/logos/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/components.css">
-<link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/marketing.css">
-<link rel="stylesheet" href="/styles/premium.css">
-<script type="module" src="/js/theme.js"></script><script src="/js/brand-sync.js"></script>
-</head><body><div id="site"><div style="padding:90px 22px;text-align:center;color:var(--lt-text-muted)">Loading…</div></div>
-<script type="module">
-import { page } from '/js/marketing-shell.js';
-const b=await page({ title:'About', active:'platform', eyebrow:'Platform', heading:'Built around real infrastructure.', lede:'' });
-const p=b.product||'.light';
-const content=`<div class="mkt-grid">
-  <div class="mkt-card"><div class="ico">◆</div><h3>What ${p} is</h3><p>A universal hosting platform for game servers, applications, websites, bots and databases. You choose what to host; the platform handles containers, networking, monitoring and provisioning underneath.</p></div>
-  <div class="mkt-card"><div class="ico">◈</div><h3>Ownership</h3><p><strong>${b.attribution||'.light is a Trycord product'}</strong> — ${p} is owned, developed and maintained by Trycord. White-label settings may change appearance but never ownership attribution.</p></div>
-  <div class="mkt-card"><div class="ico">▤</div><h3>Self-hostable</h3><p>The same software powers hosted and self-hosted installations. Run ${p} on your own infrastructure with a single Docker container via Docker Compose.</p></div>
-</div>
-<div style="margin-top:30px;text-align:center"><a class="lt-btn lt-btn-primary" href="/hosting">Explore hosting</a></div>`;
-document.querySelector('.mkt-section').innerHTML=content;
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About · .light</title>
+<meta name="description" content=".light is a universal hosting platform by Trycord. Real infrastructure, one panel, honest reporting.">
+<meta name="theme-color" content="#0B0D0C">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/base.css">
+<link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="/styles/utilities.css">
+<script type="module" src="/js/theme.js"></script>
+<script src="/js/brand-sync.js"></script>
+<script type="module" src="/js/site.js"></script>
+
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header">
+  <div class="lt-header-in">
+    <a class="lt-brand" href="/" aria-label=".light home">
+      <img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30">
+      <span class="lt-brand-word">.light</span>
+    </a>
+    <nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about" aria-current="page">About</a></nav>
+    <div class="lt-header-actions">
+      <button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button>
+      <a class="lt-btn lt-btn-ghost lt-btn-sm lt-nav-extra" href="/login">Sign in</a>
+      <a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a>
+      <button class="lt-icon-btn lt-nav-toggle" type="button" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container lt-prose">
+    <span class="lt-kicker">About</span><h1 style="margin:10px 0 16px">Universal hosting, honestly built.</h1>
+    <p>.light is a universal hosting platform. It provisions isolated Debian containers for game servers, applications, websites, bots and databases, and gives you one panel to run them — console, files, domains, backups, schedules, metrics, teams and billing.</p>
+    <h2>What we believe</h2>
+    <ul>
+      <li><strong>Real infrastructure.</strong> Every service is a real container with real resource limits; nothing is simulated.</li>
+      <li><strong>Honest by default.</strong> When a provider is unconfigured, we say so. Nothing is faked as paid, active or secure.</li>
+      <li><strong>Hardened.</strong> No privileged containers, no host namespaces, no Docker socket for customers, dropped capabilities, per-team networks.</li>
+      <li><strong>Simple.</strong> You shouldn't need Docker knowledge or a pile of config to host something.</li>
+    </ul>
+    <h2>Built by Trycord</h2>
+    <p>.light is a Trycord product. It runs as a single container or as a distributed panel plus Shade nodes, on your own infrastructure.</p>
+  </div></section></main>
+<footer class="lt-footer">
+  <div class="lt-footer-in">
+    <div>
+      <a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a>
+      <p class="lt-footer-blurb">Universal hosting. Deploy and manage game servers, applications, websites, bots and databases on one panel, provisioned automatically on isolated infrastructure.</p>
+    </div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="/hosting">Hosting</a></li><li><a href="/pricing">Pricing</a></li>
+      <li><a href="/features">Features</a></li><li><a href="/docs">Documentation</a></li><li><a href="/configure">Build your own</a></li></ul></div>
+    <div><h4>Company</h4><ul>
+      <li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/faq">FAQ</a></li><li><a href="/legal">Legal</a></li></ul></div>
+    <div><h4>Account</h4><ul>
+      <li><a href="/login">Sign in</a></li><li><a href="/register">Create account</a></li>
+      <li><a href="/login#/orders">Orders</a></li><li><a href="/login#/support">Support</a></li></ul></div>
+  </div>
+  <div class="lt-footer-bottom">
+    <span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span>
+    <span>POWERED BY TRYCORD</span>
+  </div>
+</footer>
+</body>
+</html>

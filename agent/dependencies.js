@@ -92,11 +92,24 @@ async function installDependenciesLocal({ instanceId, hostDir, command, packageM
 
 export async function installDependencies({ instanceId, image, env = {}, command, packageManager }) {
   const hostDir = path.join(instanceDir(instanceId), 'app');
-  const backend = await checkBackend();
+  const localFallback = () => installDependenciesLocal({ instanceId, hostDir, command, packageManager, env });
+  let backend;
+  try { backend = await checkBackend(); } catch { backend = { ok: false, error: 'backend_check_failed' }; }
   if (!backend.ok) {
+    // No execution backend (e.g. no mounted Docker socket): install locally in
+    // the agent's own isolated container. Never hard-fail provisioning on this.
     console.warn('[shade] deps backend unavailable, using local install:', backend.error);
-    return installDependenciesLocal({ instanceId, hostDir, command, packageManager, env });
+    return localFallback();
   }
+  try {
+    return await installInContainer({ instanceId, image, env, command, packageManager, hostDir });
+  } catch (error) {
+    console.warn('[shade] isolated install failed, using local install:', error.message);
+    return localFallback();
+  }
+}
+
+async function installInContainer({ instanceId, image, env = {}, command, packageManager, hostDir }) {
   const d = getDocker();
   // Customer files are written by the privileged agent; hand them to uid 1000
   // so the unprivileged install container can create node_modules/.venv, etc.
