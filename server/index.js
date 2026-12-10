@@ -177,6 +177,7 @@ app.get('/about', send('about.html'));
 app.get('/contact', send('contact.html'));
 app.get('/legal', send('legal.html'));
 app.get('/features', send('features.html'));
+app.get('/status', send('status.html'));
 app.get('/faq', send('faq.html'));
 app.get('/login', send('index.html'));
 app.get('/register', send('index.html'));

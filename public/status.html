@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Status · .light</title>
+<meta name="description" content="Platform status for .light. Live health from the control plane and node agent.">
+<link rel="icon" href="/assets/logos/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/base.css"><link rel="stylesheet" href="/styles/layout.css">
+<link rel="stylesheet" href="/styles/components.css"><link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/utilities.css">
+<script type="module" src="/js/theme.js"></script><script src="/js/brand-sync.js"></script><script type="module" src="/js/site.js"></script>
+</head>
+<body class="lt-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="lt-header"><div class="lt-header-in"><a class="lt-brand" href="/"><img class="lt-brand-mark" src="/assets/logos/light-mark.svg" alt="" width="30" height="30"><span>.light</span></a><nav class="lt-nav" data-nav aria-label="Primary"><a href="/hosting">Hosting</a><a href="/pricing">Pricing</a><a href="/features">Features</a><a href="/docs">Docs</a><a href="/about">About</a></nav><div class="lt-header-actions"><button class="lt-icon-btn" data-theme-toggle type="button" aria-label="Toggle theme"></button><a class="lt-btn lt-btn-primary lt-btn-sm" href="/hosting">Get started</a></div></div></header>
+<main id="main"><section class="lt-section-sm"><div class="lt-container" style="max-width:720px">
+  <span class="lt-kicker">Status</span><h1 style="margin:10px 0 8px">Platform status</h1>
+  <p class="muted" style="margin-bottom:24px">Live health reported by the running control plane. No fabricated incidents or uptime percentages; this reflects actual checks.</p>
+  <div class="lt-card lt-card-pad" id="status"><div class="lt-loading"><span class="lt-spinner"></span>Checking…</div></div>
+</div></section></main>
+<footer class="lt-footer"><div class="lt-footer-bottom"><span>© <span data-year>2026</span> Trycord. .light is a Trycord product.</span><a href="/">.light</a></div></footer>
+<script type="module">
+const root=document.querySelector('#status');
+function row(name, ok, detail){ return `<div class="lt-list-row"><span class="lt-dot ${ok?'lt-dot-success':'lt-dot-danger'}"></span><div><strong>${name}</strong>${detail?`<div class="lt-meta">${detail}</div>`:''}</div><span class="lt-spacer"></span><span class="lt-badge lt-badge-${ok?'success':'danger'}">${ok?'Operational':'Degraded'}</span></div>`; }
+try {
+  const h = await fetch('/health').then(r=>r.json());
+  const ok = h.status === 'ok';
+  root.innerHTML = `<p style="margin-bottom:12px"><span class="lt-badge lt-badge-${ok?'success':'danger'}">${ok?'All systems operational':'Degraded'}</span></p>`
+    + row('Control plane', h.controlPlane?.status==='ok', 'HTTP API + database')
+    + row('Database', !!h.db, 'SQLite storage')
+    + row('Node agent (Shade)', h.nodeAgent?.status==='ok' && h.nodeAgent?.healthy!==false, 'Provisioning agent')
+    + `<p class="lt-meta" style="margin-top:14px">Mode ${h.mode||'all'} · checked at ${h.timestamp?new Date(h.timestamp).toLocaleString():'—'}</p>`;
+} catch { root.innerHTML = `<div class="lt-alert lt-alert-error">Could not reach the control plane.</div>`; }
+</script>
+</body></html>
