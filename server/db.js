@@ -219,7 +219,7 @@ const TABLES = {
     id TEXT PRIMARY KEY, team_id TEXT NOT NULL, instance_id TEXT NOT NULL, domain TEXT NOT NULL,
     verified INTEGER NOT NULL DEFAULT 0, ssl_status TEXT NOT NULL DEFAULT 'pending',
     status TEXT NOT NULL DEFAULT 'active', tunnel_id TEXT, tunnel_token TEXT NOT NULL DEFAULT '',
-    tunnel_status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, updated_at INTEGER)`,
+    tunnel_status TEXT NOT NULL DEFAULT 'pending', routing_mode TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER)`,
   sessions: `CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL,
     created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, last_seen INTEGER NOT NULL,
@@ -329,7 +329,7 @@ const LEGACY_COLUMNS = {
   metric_samples: { instance_id: 'TEXT', temp: 'REAL NOT NULL DEFAULT 0' },
   instances: { volumes_json: "TEXT NOT NULL DEFAULT '[]'", category: "TEXT NOT NULL DEFAULT 'web'", type: "TEXT NOT NULL DEFAULT 'custom'", container_id: 'TEXT', environment_id: 'TEXT', environment_version: 'TEXT', source: "TEXT NOT NULL DEFAULT 'image'", repo_url: "TEXT NOT NULL DEFAULT ''", build_command: "TEXT NOT NULL DEFAULT ''", install_command: "TEXT NOT NULL DEFAULT ''", health_status: "TEXT NOT NULL DEFAULT 'unknown'", provision_attempts: 'INTEGER NOT NULL DEFAULT 0', generation: 'INTEGER NOT NULL DEFAULT 1', order_id: 'TEXT', package_id: 'TEXT', package_version: 'TEXT', package_config: "TEXT NOT NULL DEFAULT '{}'" },
   environments: { version_images: "TEXT NOT NULL DEFAULT '{}'" },
-  domains: { tunnel_id: 'TEXT', tunnel_token: "TEXT NOT NULL DEFAULT ''", tunnel_status: "TEXT NOT NULL DEFAULT 'pending'", updated_at: 'INTEGER' },
+  domains: { tunnel_id: 'TEXT', tunnel_token: "TEXT NOT NULL DEFAULT ''", tunnel_status: "TEXT NOT NULL DEFAULT 'pending'", routing_mode: "TEXT NOT NULL DEFAULT ''", updated_at: 'INTEGER' },
   orders: { package_id: 'TEXT', package_version: 'TEXT', package_config: "TEXT NOT NULL DEFAULT '{}'" },
 };
 

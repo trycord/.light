@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { getDb } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { isEnabled as stripeEnabled, createCheckout } from '../payments.js';
-import { createOrder, getOrder, viewOrder, attachCheckout, addOrderEvent, markOrderPaid } from '../orders.js';
+import { createOrder, getOrder, viewOrder, attachCheckout, addOrderEvent, markOrderPaid, markOrderFailed } from '../orders.js';
 import { retryOrder, provisionOrder } from '../provisioning.js';
 import { asyncRoute, badRequest, str } from '../util.js';
 import { audit } from '../audit.js';
