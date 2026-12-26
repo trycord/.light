@@ -98,7 +98,7 @@ function renderAuth(mode = 'login') {
           ${reg ? field('Email', 'email', 'email', '', 'autocomplete="email" required placeholder="you@example.com"') : `<div class="lt-field"><label for="f-email">Username or email</label><input class="lt-input" id="f-email" name="email" type="text" autocomplete="username" required placeholder="you@example.com"></div>`}
           <div class="lt-field"><label for="f-password">Password</label><input class="lt-input" id="f-password" name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="${reg ? 10 : 1}" placeholder="${reg ? 'At least 10 characters' : 'Enter your password'}"></div>
           ${reg ? `<label class="lt-check" style="margin-bottom:14px"><input type="checkbox" name="acceptTerms" required><span>I accept the <a href="/legal" target="_blank">Terms</a> and <a href="/legal" target="_blank">Privacy Policy</a>.</span></label>`
-            : `<div class="text-right" style="margin:-4px 0 12px"><button type="button" id="forgotBtn" class="lt-btn lt-btn-ghost lt-btn-sm" style="padding:0">Forgot password?</button></div>`}
+            : `<div class="lt-field"><label for="f-code">Two-factor code (if enabled)</label><input id="f-code" class="lt-input" name="code" autocomplete="one-time-code"></div><div class="text-right" style="margin:-4px 0 12px"><button type="button" id="forgotBtn" class="lt-btn lt-btn-ghost lt-btn-sm" style="padding:0">Forgot password?</button></div>`}
           <div class="lt-alert lt-alert-error" id="authError" role="alert" style="display:none"></div>
           <button class="lt-btn lt-btn-primary lt-btn-block" type="submit" style="margin-top:6px">${reg ? 'Create account' : 'Sign in'}</button>
         </form>

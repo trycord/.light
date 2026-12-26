@@ -11,8 +11,8 @@ export function nodesRoutes() {
       SELECT n.*, (SELECT COUNT(*) FROM instances i WHERE i.node_id = n.id AND i.status IN ('running','creating','deploying')) AS workload_count
       FROM nodes n ORDER BY n.name
     `).all();
-    const isAdmin = req.user.role === 'admin';
-    res.json({ nodes: rows.map((n) => isAdmin ? n : publicNode(n)) });
+
+    res.json({ nodes: rows.map(publicNode) });
   }));
 
   router.post('/', requireAdmin, asyncRoute(async (req, res) => {
@@ -40,7 +40,7 @@ export function nodesRoutes() {
       if (b[key] !== undefined) { const column = key === 'cpuCores' ? 'cpu_cores' : key === 'memoryMb' ? 'memory_mb' : 'disk_gb'; updates.push(`${column} = ?`); values.push(int(b[key], 1)); }
     }
     if (updates.length) { updates.push('updated_at = ?'); values.push(now()); getDb().prepare(`UPDATE nodes SET ${updates.join(', ')} WHERE id = ?`).run(...values, node.id); }
-    res.json({ node: getDb().prepare('SELECT * FROM nodes WHERE id = ?').get(node.id) });
+    res.json({ node: publicNode(getDb().prepare('SELECT * FROM nodes WHERE id = ?').get(node.id)) });
   }));
 
   router.post('/:id/drain', requireAdmin, asyncRoute(async (req, res) => {

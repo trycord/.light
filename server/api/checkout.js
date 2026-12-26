@@ -55,7 +55,7 @@ export function checkoutRoutes() {
     // Crypto: decentralized, no KYC. An awaiting payment is created and the
     // background watcher provisions once the on-chain transfer confirms.
     if (created && order.total > 0 && b.payWithCrypto) {
-      const crypto = await import('../crypto.js');
+      const crypto = await import('../crypto-payments.js');
       try {
         const pay = crypto.createPayment({ teamId: req.teamId, userId: req.user.id,
           kind: 'order', referenceId: order.id, amountCents: order.total });
@@ -105,6 +105,7 @@ export function checkoutRoutes() {
   }));
 
   router.post('/:id/retry', asyncRoute(async (req, res) => {
+    getOrder(req.params.id, req.teamId);
     const result = retryOrder(req.params.id);
     audit(req, 'order.retry', 'order', req.params.id, {});
     res.json({ order: viewOrder(result.order), instanceId: result.instance?.id || null });

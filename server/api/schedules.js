@@ -45,7 +45,8 @@ export function schedulesRoutes() {
   return router;
 }
 
-export function runSchedules() {
+export async function runSchedules() {
+  const pending = [];
   const db = getDb();
   const due = db.prepare('SELECT * FROM schedules WHERE enabled = 1').all().filter((s) => cronMatches(s.cron, new Date()));
   for (const schedule of due) {
@@ -56,15 +57,16 @@ export function runSchedules() {
     if (!instance || !instance.node_id) continue;
     const typeMap = { start: 'instance.start', stop: 'instance.stop', restart: 'instance.restart' };
     if (typeMap[schedule.action]) {
-      dispatch(instance.node_id, typeMap[schedule.action], { instanceId: instance.id }, instance.id).catch(() => {});
+      pending.push(dispatch(instance.node_id, typeMap[schedule.action], { instanceId: instance.id }, instance.id).catch(() => {}));
     } else if (schedule.action === 'backup') {
       const backupId = id('bak');
       db.prepare('INSERT INTO backups (id, instance_id, team_id, name, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
         .run(backupId, instance.id, instance.team_id, `Scheduled ${new Date().toISOString()}`, 'pending', now());
-      dispatch(instance.node_id, 'instance.backup', { instanceId: instance.id, backupId }, instance.id)
+      pending.push(dispatch(instance.node_id, 'instance.backup', { instanceId: instance.id, backupId }, instance.id)
         .then((result) => db.prepare("UPDATE backups SET status = 'ready', location = ?, size_bytes = ?, finished_at = ? WHERE id = ?")
           .run(String(result.location || ''), Number(result.sizeBytes) || 0, now(), backupId))
-        .catch(() => db.prepare("UPDATE backups SET status = 'failed' WHERE id = ?").run(backupId));
+        .catch(() => db.prepare("UPDATE backups SET status = 'failed' WHERE id = ?").run(backupId)));
     }
   }
+  await Promise.allSettled(pending);
 }

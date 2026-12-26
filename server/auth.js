@@ -46,6 +46,7 @@ export function requireAuth(req, res, next) {
     const payload = verifyToken(token);
     const user = getDb().prepare('SELECT * FROM users WHERE id = ? AND status = ?').get(payload.sub, 'active');
     if (!user) throw unauthorized();
+    if (config.email?.enabled && !user.email_verified && !['/resend-verification','/me'].includes(req.path)) throw forbidden('Verify your email address first.');
     if ((payload.tv || 0) !== (user.token_version || 0)) throw unauthorized('Your session has expired. Please sign in again.');
     req.user = user;
     req.teamId = user.team_id;

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
 import { requireAuth, requireAdmin, authenticate, signToken } from '../auth.js';
+import { loginHandler } from './auth.js';
 import { audit } from '../audit.js';
 import { asyncRoute, badRequest, unauthorized, id, now, str, json } from '../util.js';
 import * as twofactor from '../twofactor.js';
@@ -42,29 +43,7 @@ export function featuresRoutes() {
     res.json(r);
   }));
   // Login with 2FA: verify password then code, issue token.
-  router.post('/2fa/login', asyncRoute(async (req, res) => {
-    const { email, password, code } = req.body || {};
-    // Same brute-force protection as the primary login route.
-    const identity = String(email || '').toLowerCase().trim();
-    const candidate = getDb().prepare('SELECT * FROM users WHERE email = ? OR lower(username) = ?').get(identity, identity);
-    if (candidate?.locked_until && candidate.locked_until > now()) throw unauthorized('This account is temporarily locked. Try again later or contact support.');
-    let user;
-    try { user = authenticate(email, password); }
-    catch (error) {
-      if (candidate) {
-        const fails = (candidate.failed_logins || 0) + 1;
-        getDb().prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?')
-          .run(fails, fails >= 5 ? now() + 15 * 60000 : null, candidate.id);
-      }
-      throw error;
-    }
-    getDb().prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
-    const status = twofactor.status(user.id);
-    if (status.enabled) {
-      if (!code || !twofactor.verify(user.id, str(code))) throw unauthorized('That verification code is incorrect. Please try again.');
-    }
-    res.json({ token: signToken(user), user: { id: user.id, email: user.email, name: user.name, role: user.role, teamId: user.team_id } });
-  }));
+  router.post('/2fa/login', asyncRoute(loginHandler));
 
   /* ---------- Domains / TLS / proxy ---------- */
   router.get('/proxy/config', requireAdmin, asyncRoute(async (req, res) => {

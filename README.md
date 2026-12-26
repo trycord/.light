@@ -14,7 +14,7 @@ docker compose up -d --build
 - Dashboard: `http://<host>:5858/login`
 - Administration: `http://<host>:5858/admin`
 - Health: `http://<host>:5858/health` (control plane + integrated node agent)
-- Designated admin: `admin@trycord.dev` / `LightAdmin2026!` (set via `BOOTSTRAP_ADMIN_*` in `.env`; change after first login)
+- Set a unique administrator password via `BOOTSTRAP_ADMIN_*` in `.env` before first start. No example password is provided.
 
 Requires the Docker socket at `/var/run/docker.sock` so the integrated Shade agent can provision workloads.
 

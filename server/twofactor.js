@@ -1,7 +1,7 @@
 // .light — TOTP-based two-factor authentication (RFC 6238).
 import crypto from 'crypto';
 import { getDb } from './db.js';
-import { id, now } from './util.js';
+import { conflict, now } from './util.js';
 import { encrypt, decrypt } from './crypto.js';
 
 function base32(buf) {
@@ -28,6 +28,7 @@ export function generateSecret() { return base32(crypto.randomBytes(20)); }
 export function setup(userId, secret) {
   const db = getDb();
   const existing = db.prepare('SELECT * FROM two_factor WHERE user_id = ?').get(userId);
+  if (existing?.enabled) throw conflict('Disable the existing two-factor method first.');
   if (existing) db.prepare('UPDATE two_factor SET secret = ?, enabled = 0, created_at = ? WHERE user_id = ?').run(encrypt(secret), now(), userId);
   else db.prepare('INSERT INTO two_factor (user_id, secret, enabled, backup_codes, created_at) VALUES (?, ?, 0, ?, ?)').run(userId, encrypt(secret), '[]', now());
   return { secret, otpauthUrl: `otpauth://totp/.light:${encodeURIComponent(userId)}?secret=${secret}&issuer=.light&algorithm=SHA1&digits=6&period=30` };
@@ -49,9 +50,9 @@ export function verify(userId, code) {
 }
 
 export function enable(userId, code) {
-  // Verify against the stored secret directly (row exists but enabled=0 before enabling).
+  // Verify the pending enrollment; never replace an active enrollment.
   const row = getDb().prepare('SELECT * FROM two_factor WHERE user_id = ?').get(userId);
-  if (!row) return false;
+  if (!row || row.enabled) return false;
   const secret = decrypt(row.secret);
   const counter = Math.floor(Date.now() / 30000);
   let valid = false;

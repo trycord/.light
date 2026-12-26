@@ -13,7 +13,7 @@ export function setAgentHealth(healthy) {
 export function combinedHealth() {
   const dbOk = Boolean(getDb());
   const integratedAgent = config.ltMode === 'all';
-  const agentOk = integratedAgent ? agentStatus.healthy === true : true;
+  const agentOk = integratedAgent ? agentStatus.healthy === true && Date.now() - agentStatus.lastHeartbeat < 30000 : true;
   const ok = dbOk && agentOk;
   return {
     status: ok ? 'ok' : 'degraded',
@@ -24,7 +24,7 @@ export function combinedHealth() {
     db: dbOk,
     controlPlane: { status: dbOk ? 'ok' : 'degraded', port: config.port },
     nodeAgent: integratedAgent
-      ? { status: agentOk ? 'ok' : 'degraded', healthy: agentStatus.healthy === true, lastHeartbeat: agentStatus.lastHeartbeat }
+      ? { status: agentOk ? 'ok' : 'degraded', healthy: agentStatus.healthy === true && Date.now() - agentStatus.lastHeartbeat < 30000, lastHeartbeat: agentStatus.lastHeartbeat }
       : { status: 'external', note: 'running in separate container/mode' },
     timestamp: Date.now(),
   };

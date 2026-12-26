@@ -35,6 +35,8 @@ export function provisionOrder(orderId) {
   const db = getDb();
   let order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
   if (!order) throw new Error('order_not_found');
+  if (!order.paid_at) throw conflict('order_payment_required');
+  if (['refunded','cancelled','terminated'].includes(order.status)) throw conflict('order_closed');
   if (order.instance_id) {
     const existing = db.prepare('SELECT * FROM instances WHERE id = ?').get(order.instance_id);
     if (existing) return { order, instance: existing, reused: true };
@@ -193,6 +195,7 @@ export function retryOrder(orderId) {
   const db = getDb();
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
   if (!order) throw new Error('order_not_found');
+  if (!order.paid_at) throw conflict('order_payment_required');
   if (order.instance_id) {
     // Service exists — just re-run provisioning idempotently (no new instance).
     return provisionOrder(order.id);

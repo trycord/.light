@@ -4,7 +4,8 @@ import crypto from 'crypto';
 import config from '../config.js';
 import { getDb } from '../db.js';
 import { requireAuth, signToken, authenticate, register } from '../auth.js';
-import { asyncRoute, badRequest, unauthorized, forbidden, notFound, validateEmail, validatePassword, id, now, str } from '../util.js';
+import * as twofactor from '../twofactor.js';
+import { HttpError, asyncRoute, badRequest, unauthorized, forbidden, notFound, validateEmail, validatePassword, id, now, str } from '../util.js';
 import { emailEnabled, sendEmail } from '../email/service.js';
 import { verificationEmail, passwordResetEmail, welcomeEmail } from '../email/templates.js';
 
@@ -66,28 +67,7 @@ export function authRoutes() {
     res.json({ ok: r.delivered === true, reason: r.delivered ? undefined : r.error });
   }));
 
-  router.post('/login', asyncRoute(async (req, res) => {
-    const { email, password } = req.body || {};
-    const db = getDb();
-    const identity = String(email || '').toLowerCase().trim();
-    const user = db.prepare('SELECT * FROM users WHERE email = ? OR lower(username) = ?').get(identity, identity);
-    if (user && user.locked_until && user.locked_until > now()) throw unauthorized('This account is temporarily locked. Try again later or contact support.');
-    let authed;
-    try { authed = authenticate(email, password); }
-    catch (error) {
-      if (user) {
-        const fails = (user.failed_logins || 0) + 1;
-        const lock = fails >= 5 ? now() + 15 * 60000 : null;
-        db.prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?').run(fails, lock, user.id);
-      }
-      throw error;
-    }
-    db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(authed.id);
-    const sid = id('ses');
-    db.prepare('INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(sid, authed.id, hashToken(signToken(authed)), now(), now() + 24 * 3600000, now(), req.ip || '', str(req.headers['user-agent'], 300));
-    res.json({ user: pub(authed), token: signToken(authed), sessionId: sid });
-  }));
+  router.post('/login', asyncRoute(loginHandler));
 
   router.post('/logout', requireAuth, asyncRoute(async (req, res) => {
     getDb().prepare('UPDATE users SET token_version = COALESCE(token_version,0) + 1 WHERE id = ?').run(req.user.id);
@@ -190,4 +170,36 @@ export function authRoutes() {
   }));
 
   return router;
+}
+
+export async function loginHandler(req, res) {
+    const { email, password, code } = req.body || {};
+    const db = getDb();
+    const identity = String(email || '').toLowerCase().trim();
+    const user = db.prepare('SELECT * FROM users WHERE email = ? OR lower(username) = ?').get(identity, identity);
+    if (user && user.locked_until && user.locked_until > now()) throw unauthorized('This account is temporarily locked. Try again later or contact support.');
+    let authed;
+    try { authed = authenticate(email, password); }
+    catch (error) {
+      if (user) {
+        const fails = (user.failed_logins || 0) + 1;
+        const lock = fails >= 5 ? now() + 15 * 60000 : null;
+        db.prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?').run(fails, lock, user.id);
+      }
+      throw error;
+    }
+    if (twofactor.status(authed.id).enabled) {
+      if (!code) throw new HttpError(401, 'Enter your authenticator or backup code.', 'two_factor_required');
+      if (!twofactor.verify(authed.id, str(code, 64))) {
+        const fails = (user?.failed_logins || 0) + 1;
+        db.prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?').run(fails, fails >= 5 ? now() + 15 * 60000 : null, authed.id);
+        throw new HttpError(401, 'Incorrect verification code.', 'two_factor_invalid');
+      }
+    }
+    db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(authed.id);
+    const sid = id('ses');
+    const signed = signToken(authed);
+    db.prepare('INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(sid, authed.id, hashToken(signed), now(), now() + 24 * 3600000, now(), req.ip || '', str(req.headers['user-agent'], 300));
+    res.json({ user: pub(authed), token: signed, sessionId: sid });
 }
