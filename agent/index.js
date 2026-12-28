@@ -28,7 +28,7 @@ async function isPublicUrl(raw) {
   } catch { return false; }
 }
 import config from './config.js';
-import { hostMetrics, createInstance, startInstance, stopInstance, restartInstance, suspendInstance, resumeInstance, removeInstance, reinstallInstance, execCommand, deployImage, containerStatus, containerStats, followLogs, ensureDirs, containerName, containerHealth, startTunnelConnector, stopTunnelConnector } from './docker.js';
+import { hostMetrics, createInstance, startInstance, stopInstance, restartInstance, suspendInstance, resumeInstance, removeInstance, reinstallInstance, execCommand, minecraftCommand, deployImage, containerStatus, containerStats, followLogs, ensureDirs, containerName, containerHealth, startTunnelConnector, stopTunnelConnector } from './docker.js';
 import { listFiles, readFile, writeFile, writeBinary, fileOperation, storageUsage, createBackup, restoreBackup } from './files.js';
 import { installSteamGame, isSteamGame, resolveGame } from './games.js';
 import { detectProject, installDependencies, verifyNodeModules } from './dependencies.js';
@@ -99,7 +99,7 @@ async function reportHealth() {
 }
 
 async function reportResult(commandId, result, status) {
-  try { await post(`/api/agent/commands/${commandId}/result`, { ok: !result?.error, result, status }); }
+  try { await post(`/api/agent/commands/${commandId}/result`, { ok: result?.ok !== false && !result?.error, result, status }); }
   catch (error) { console.error('[agent] result report failed:', error.message); }
 }
 
@@ -114,7 +114,7 @@ async function execute(command) {
     case 'instance.reprovision': {
       // Remove the previous container (if any) then recreate with the same
       // persistent volume paths. This is idempotent and data-preserving.
-      try { await removeInstance(command.instanceId); } catch { /* nothing to remove */ }
+      await removeInstance(command.instanceId);
       return createInstance({ ...payload, instanceId: command.instanceId });
     }
     case 'instance.create': {
@@ -163,6 +163,7 @@ async function execute(command) {
     case 'instance.resume': return resumeInstance(command.instanceId, payload.containerId);
     case 'instance.remove': return removeInstance(command.instanceId, payload.containerId);
     case 'instance.reinstall': return reinstallInstance(command.instanceId, payload);
+    case 'instance.minecraft.command': return minecraftCommand(command.instanceId, payload.command, payload.containerId);
     case 'instance.exec': return execCommand(command.instanceId, payload.command, payload.containerId);
     case 'instance.deploy': {
       if (payload.source === 'git' && payload.repoUrl) {

@@ -15,13 +15,15 @@ function provisionRoute(domain, req) {
   });
 }
 
+const publicDomain = ({tunnel_token, ...rest}) => rest;
+const reservedAliases = new Set(['www','api','admin','mail','status','s3','auth','cdn','assets','light','pulse','wiki','support','developers','login','app','m','dev','ns1','ns2','beyond-sovereignty']);
 export function domainsRoutes() {
   const router = Router();
   router.use(requireAuth);
 
   router.get('/', asyncRoute(async (req, res) => {
     res.json({
-      domains: getDb().prepare('SELECT * FROM domains WHERE team_id = ? ORDER BY created_at DESC').all(req.teamId),
+      domains: getDb().prepare('SELECT * FROM domains WHERE team_id = ? ORDER BY created_at DESC').all(req.teamId).map(publicDomain),
       aliases: getDb().prepare('SELECT * FROM aliases WHERE team_id = ? ORDER BY created_at DESC').all(req.teamId),
     });
   }));
@@ -30,7 +32,7 @@ export function domainsRoutes() {
   router.post('/aliases', asyncRoute(async (req, res) => {
     const name = str(req.body?.name || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32);
     const instanceId = str(req.body?.instanceId);
-    if (!name) throw badRequest('invalid_alias_name');
+    if (!name || name.startsWith('-') || name.endsWith('-') || reservedAliases.has(name)) throw badRequest('invalid_alias_name');
     const instance = getDb().prepare('SELECT * FROM instances WHERE id = ? AND team_id = ?').get(instanceId, req.teamId);
     if (!instance) throw notFound('instance_not_found');
     const base = (await import('../config.js')).default.platformDomain;
@@ -42,7 +44,7 @@ export function domainsRoutes() {
     getDb().prepare('INSERT INTO aliases (id, team_id, instance_id, alias, created_at, updated_at) VALUES (?,?,?,?,?,?)').run(aid, req.teamId, instanceId, alias, now(), now());
     audit(req, 'alias.create', 'alias', aid, { alias, instanceId });
     const row = getDb().prepare('SELECT * FROM aliases WHERE id = ?').get(aid);
-    if (isCloudflareConfigured()) provisionAlias(row).catch((e) => getDb().prepare("UPDATE aliases SET status=? WHERE id=?").run(`failed: ${e.message.slice(0,100)}`, aid));
+    provisionAlias(row).catch((e) => getDb().prepare("UPDATE aliases SET status=? WHERE id=?").run(`failed: ${e.message.slice(0,100)}`, aid));
     res.status(201).json({ alias: getDb().prepare('SELECT * FROM aliases WHERE id = ?').get(aid) });
   }));
 
@@ -58,17 +60,16 @@ export function domainsRoutes() {
   router.post('/', asyncRoute(async (req, res) => {
     const domain = str(req.body?.domain || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
     const instanceId = str(req.body?.instanceId);
-    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) throw badRequest('invalid_domain');
+    if (domain.length>253 || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain) || domain.split('.').some(x=>!x || x.length>63 || x.startsWith('-') || x.endsWith('-'))) throw badRequest('invalid_domain');
     const instance = getDb().prepare('SELECT * FROM instances WHERE id = ? AND team_id = ?').get(instanceId, req.teamId);
     if (!instance) throw notFound('instance_not_found');
-    if (getDb().prepare('SELECT id FROM domains WHERE domain = ?').get(domain)) throw conflict('domain_in_use');
+    if (getDb().prepare('SELECT id FROM domains WHERE domain = ?').get(domain) || getDb().prepare('SELECT id FROM aliases WHERE alias = ?').get(domain)) throw conflict('domain_in_use');
     const did = id('dom');
     getDb().prepare('INSERT INTO domains (id, team_id, instance_id, domain, created_at) VALUES (?, ?, ?, ?, ?)').run(did, req.teamId, instanceId, domain, now());
     audit(req, 'domain.create', 'domain', did, { domain, instanceId });
     const row = getDb().prepare('SELECT * FROM domains WHERE id = ?').get(did);
-    if (isCloudflareConfigured()) provisionRoute(row, req);
-    else getDb().prepare("UPDATE domains SET tunnel_status = 'configuration_required' WHERE id = ?").run(did);
-    res.status(201).json({ domain: getDb().prepare('SELECT * FROM domains WHERE id = ?').get(did) });
+    getDb().prepare("UPDATE domains SET tunnel_status = 'verification_required' WHERE id = ?").run(did);
+    res.status(201).json({ domain: publicDomain(getDb().prepare('SELECT * FROM domains WHERE id = ?').get(did)) });
   }));
 
   // Retry Cloudflare route provisioning for a failed/pending domain.
@@ -77,7 +78,7 @@ export function domainsRoutes() {
     if (!domain) throw notFound();
     if (!isCloudflareConfigured()) throw badRequest('cloudflare_not_configured');
     await provisionDomainRoute(domain, req);
-    res.json({ domain: getDb().prepare('SELECT * FROM domains WHERE id = ?').get(domain.id) });
+    res.json({ domain: publicDomain(getDb().prepare('SELECT * FROM domains WHERE id = ?').get(domain.id)) });
   }));
 
   router.post('/:id/verify', asyncRoute(async (req, res) => {
@@ -87,17 +88,17 @@ export function domainsRoutes() {
     let verified = false;
     try {
       const records = await dns.resolveTxt(`_light.${domain.domain}`);
-      verified = records.some((parts) => parts.join('').includes(expected));
+      verified = records.some((parts) => parts.join('') === expected);
     } catch { /* DNS not propagated */ }
     getDb().prepare('UPDATE domains SET verified = ?, ssl_status = ? WHERE id = ?').run(verified ? 1 : 0, verified ? 'provisioning' : 'pending', domain.id);
     if (verified && isCloudflareConfigured()) provisionRoute(getDb().prepare('SELECT * FROM domains WHERE id = ?').get(domain.id), req);
-    res.json({ verified, domain: getDb().prepare('SELECT * FROM domains WHERE id = ?').get(domain.id) });
+    res.json({ verified, domain: publicDomain(getDb().prepare('SELECT * FROM domains WHERE id = ?').get(domain.id)) });
   }));
 
   router.delete('/:id', asyncRoute(async (req, res) => {
     const domain = getDb().prepare('SELECT * FROM domains WHERE id = ? AND team_id = ?').get(req.params.id, req.teamId);
     if (!domain) throw notFound();
-    if (domain.tunnel_id) removeDomainRoute(domain).catch(() => {});
+    if (domain.tunnel_id) {const result=await removeDomainRoute(domain); if(!result?.ok) throw conflict('domain_route_cleanup_required');}
     getDb().prepare('DELETE FROM domains WHERE id = ?').run(domain.id);
     audit(req, 'domain.delete', 'domain', domain.id, { domain: domain.domain });
     res.json({ ok: true });

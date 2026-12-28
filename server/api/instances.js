@@ -5,8 +5,10 @@ import { requireAuth } from '../auth.js';
 import { dispatch, queueCommand } from '../commands.js';
 import { audit } from '../audit.js';
 import { checkQuota, teamUsage, planFor } from '../plans.js';
+import { packageForProvisioning } from '../packages.js';
 import { resolveRuntime } from '../runtime-catalog.js';
-import { provisionDomainRoute, isCloudflareConfigured } from '../cloudflare.js';
+import { isMinecraftJavaImage, minecraftCommandArgs } from '../../agent/game-console.js';
+import { isCloudflareConfigured } from '../cloudflare.js';
 import { asyncRoute, badRequest, notFound, forbidden, conflict, id, now, json, str, int, num } from '../util.js';
 
 const CATEGORIES = ['game', 'web', 'app', 'database'];
@@ -55,7 +57,7 @@ export function instancesRoutes() {
     // Assign any registered node (online or not). Creation is queued and the
     // integrated/remote agent provisions it asynchronously — users never wait
     // on infrastructure and no admin action is required.
-    const node = pickNode(b.nodeId);
+    const node = pickNode(b.nodeId, {cpu,memory,disk,onlineOnly:true});
     if (!node) throw conflict('no_node_available');
     const iid = id('ins');
     const ts = now();
@@ -66,6 +68,7 @@ export function instancesRoutes() {
     const volumes = normalizeVolumes(b.volumes);
     const command = str(b.command || runtime.command, 8000);
     const env = { ...sanitizeEnv(b.env), ...(runtime.runtimeEnv || {}) };
+    getDb().transaction(() => {
     getDb().prepare(`
       INSERT INTO instances (id, team_id, node_id, name, category, type, status, image, command, version, env_json, ports_json, volumes_json, cpu_cores, memory_mb, disk_gb, environment_id, environment_version, source, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -82,22 +85,16 @@ export function instancesRoutes() {
       digest: runtime.digest, runtimeEnv: runtime.runtimeEnv || {}, workingDir: runtime.workingDir,
       healthcheck: runtime.healthcheck, security: runtime.security,
     }, iid);
+    })();
 
     // Every instance gets a free public project subdomain on the universal domain.
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'app';
     const subdomain = `${slug}-${iid.slice(-6)}.${config.platformDomain}`;
     const domainId = id('dom');
-    getDb().prepare("INSERT OR IGNORE INTO domains (id, team_id, instance_id, domain, verified, ssl_status, created_at) VALUES (?, ?, ?, ?, 1, 'active', ?)")
+    getDb().prepare("INSERT OR IGNORE INTO domains (id, team_id, instance_id, domain, verified, ssl_status, created_at) VALUES (?, ?, ?, ?, 1, 'pending', ?)")
       .run(domainId, req.teamId, iid, subdomain, ts);
     const domainRow = getDb().prepare('SELECT * FROM domains WHERE id = ?').get(domainId);
-    if (domainRow && isCloudflareConfigured()) {
-      provisionDomainRoute(domainRow, req).catch((error) => {
-        getDb().prepare('UPDATE domains SET tunnel_status = ?, updated_at = ? WHERE id = ?')
-          .run(`failed: ${error.message.slice(0, 120)}`, now(), domainId);
-      });
-    } else if (domainRow) {
-      getDb().prepare("UPDATE domains SET tunnel_status = 'configuration_required', updated_at = ? WHERE id = ?").run(now(), domainId);
-    }
+    if(domainRow) getDb().prepare("UPDATE domains SET tunnel_status=?, updated_at=? WHERE id=?").run(isCloudflareConfigured()?'awaiting_service':'configuration_required',now(),domainId);
 
     audit(req, 'instance.create', 'instance', iid, { name, image, node: node.id });
     res.status(201).json({ instance: view(getDb().prepare('SELECT i.*, n.name AS node_name FROM instances i LEFT JOIN nodes n ON n.id = i.node_id WHERE i.id = ?').get(iid)) });
@@ -120,7 +117,7 @@ export function instancesRoutes() {
     if (!updates.length) throw badRequest('nothing_to_update');
     updates.push('updated_at = ?'); values.push(now()); values.push(row.id);
     getDb().prepare(`UPDATE instances SET ${updates.join(', ')} WHERE id = ?`).run(...values);
-    audit(req, 'instance.update', 'instance', row.id, b);
+    audit(req, 'instance.update', 'instance', row.id, { fields: ['name','command','category','type','env'].filter(key => b[key] !== undefined) });
     const updated = getDb().prepare('SELECT * FROM instances WHERE id = ?').get(row.id);
     res.json({ instance: view(updated), restartRequired: ['command','env','ports'].some((k) => b[k] !== undefined) });
   }));
@@ -129,7 +126,7 @@ export function instancesRoutes() {
     const row = owned(req, req.params.id);
     if (!row) throw notFound();
     if (row.node_id) {
-      try { await dispatch(row.node_id, 'instance.remove', withContainerId(row), row.id); } catch { /* best effort */ }
+      await dispatch(row.node_id, 'instance.remove', withContainerId(row), row.id);
     }
     const db = getDb();
     db.transaction(() => {
@@ -148,6 +145,7 @@ export function instancesRoutes() {
   router.post('/:id/reprovision', asyncRoute(async (req, res) => {
     const row = owned(req, req.params.id);
     if (!row) throw notFound();
+    assertServiceIdle(row);
     const payload = provisionPayload(row);
     const generation = (row.generation || 1) + 1;
     getDb().prepare("UPDATE instances SET status = 'pending', generation = ?, provision_attempts = COALESCE(provision_attempts,0)+1, updated_at = ? WHERE id = ?")
@@ -162,6 +160,7 @@ export function instancesRoutes() {
   router.post('/:id/runtime', asyncRoute(async (req, res) => {
     const row = owned(req, req.params.id);
     if (!row) throw notFound();
+    assertServiceIdle(row);
     const b = req.body || {};
     if (str(b.confirm) !== 'MIGRATE') throw badRequest('migration_confirmation_required');
     const runtime = resolveRuntime(getDb(), { environmentId: b.environmentId, version: b.version });
@@ -335,7 +334,21 @@ export function instancesRoutes() {
     if (!command) throw badRequest('command_required');
     if (row.status !== 'running') throw conflict('instance_not_running');
     const result = await dispatch(row.node_id, 'instance.exec', withContainerId(row, { command }), row.id);
-    audit(req, 'instance.console', 'instance', row.id, { command });
+    audit(req, 'instance.console', 'instance', row.id, {});
+    res.json(result);
+  }));
+
+  router.post('/:id/game-console', asyncRoute(async (req, res) => {
+    const row = owned(req, req.params.id);
+    if (!row) throw notFound();
+    if (!hasMinecraftConsole(row)) throw badRequest('game_console_unsupported');
+    let args;
+    try { args = minecraftCommandArgs(req.body?.command); }
+    catch { throw badRequest('invalid_game_command'); }
+    if (row.status !== 'running') throw conflict('instance_not_running');
+    assertServiceIdle(row);
+    const result = await dispatch(row.node_id, 'instance.minecraft.command', withContainerId(row, { command: args.at(-1) }), row.id);
+    audit(req, 'instance.minecraft.command', 'instance', row.id, {});
     res.json(result);
   }));
 
@@ -409,6 +422,12 @@ export function instancesRoutes() {
   return router;
 }
 
+function assertServiceIdle(row) {
+  if (!row.node_id) throw conflict('no_node_assigned');
+  if (['pending','creating','deploying'].includes(row.status)) throw conflict('service_operation_pending');
+  if (getDb().prepare("SELECT id FROM node_commands WHERE instance_id=? AND status IN ('pending','in_progress','uncertain') AND type IN ('instance.create','instance.reprovision','instance.reinstall','instance.deploy','instance.remove') LIMIT 1").get(row.id)) throw conflict('service_operation_pending');
+}
+
 function owned(req, instanceId) {
   const row = getDb().prepare('SELECT * FROM instances WHERE id = ?').get(instanceId);
   if (!row) return null;
@@ -416,12 +435,14 @@ function owned(req, instanceId) {
   return row;
 }
 
-export function pickNode(nodeId) {
+export function pickNode(nodeId, {cpu=0,memory=0,disk=0,onlineOnly=false}={}) {
   const db = getDb();
-  if (nodeId) {
-    return db.prepare("SELECT * FROM nodes WHERE id = ? AND availability != 'draining'").get(nodeId) || null;
-  }
-  return db.prepare("SELECT * FROM nodes WHERE availability = 'active' ORDER BY (status = 'online') DESC, (cpu_used + mem_used) ASC LIMIT 1").get() || null;
+  const candidates = db.prepare(`SELECT n.*, COALESCE(r.cpu,0) reserved_cpu, COALESCE(r.memory,0) reserved_memory, COALESCE(r.disk,0) reserved_disk
+    FROM nodes n LEFT JOIN (SELECT node_id,SUM(cpu_cores) cpu,SUM(memory_mb) memory,SUM(disk_gb) disk FROM instances GROUP BY node_id) r ON r.node_id=n.id
+    WHERE n.availability='active' ORDER BY (n.status='online') DESC, (n.cpu_used+n.mem_used) ASC, n.id`).all();
+  return candidates.find(n=>(!nodeId || n.id===nodeId) &&
+      (!onlineOnly || (n.status==='online' && n.last_heartbeat && now()-n.last_heartbeat<90000)) &&
+      n.reserved_cpu+cpu<=n.cpu_cores && n.reserved_memory+memory<=n.memory_mb && n.reserved_disk+disk<=n.disk_gb) || null;
 }
 
 function sanitizeEnv(env) {
@@ -459,7 +480,9 @@ function normalizeVolumes(volumes) {
 export function provisionPayload(row) {
   let runtime = {};
   try { runtime = resolveRuntime(getDb(), { environmentId: row.environment_id, version: row.environment_version }); } catch { /* custom legacy instance */ }
+  const software=row.package_id?packageForProvisioning(row.package_id,row.package_version):null;
   return {
+    ...(software?{package:{id:software.id, installKind:software.installKind,name:software.name,version:software.version,runtimeVersion:software.runtimeVersion,downloadUrl:software.downloadUrl,sha256:software.sha256,startupTemplate:software.startupTemplate,config:json(row.package_config,{})}}:{}),
     instanceId: row.id, teamId: row.team_id, name: row.name, image: row.image, command: row.command,
     env: json(row.env_json, {}), ports: json(row.ports_json, []), volumes: json(row.volumes_json, []),
     cpu: row.cpu_cores, memory: row.memory_mb, disk: row.disk_gb, version: row.version,
@@ -481,6 +504,10 @@ function withContainerId(row, extra = {}) {
   return { instanceId: row.id, containerId: row.container_id || '', ...extra };
 }
 
+function hasMinecraftConsole(row) {
+  return isMinecraftJavaImage(row.image) && (row.environment_id === 'minecraft-java' || /^minecraft-(vanilla|paper|purpur|spigot|fabric|forge|neoforge)$/.test(row.package_id || ''));
+}
+
 export function view(row) {
   if (!row) return null;
   return {
@@ -491,6 +518,7 @@ export function view(row) {
     environmentId: row.environment_id, environmentVersion: row.environment_version, source: row.source,
     packageId: row.package_id || null, packageVersion: row.package_version || null,
     packageConfig: json(row.package_config, {}),
+    gameConsole: hasMinecraftConsole(row) ? 'minecraft-java' : null,
     healthStatus: row.health_status || 'unknown',
     createdAt: row.created_at, updatedAt: row.updated_at, startedAt: row.started_at, finishedAt: row.finished_at,
   };

@@ -7,7 +7,7 @@ import { id, now, str, json, conflict } from './util.js';
 import { resolveRuntime } from './runtime-catalog.js';
 import { pickNode } from './api/instances.js';
 import { queueCommand } from './commands.js';
-import { provisionDomainRoute, isCloudflareConfigured } from './cloudflare.js';
+import { isCloudflareConfigured } from './cloudflare.js';
 import { addOrderEvent, incrementAttempt, markOrderFailed, markOrderActive } from './orders.js';
 import { teamUsage } from './plans.js';
 import { packageForProvisioning } from './packages.js';
@@ -41,7 +41,7 @@ export function provisionOrder(orderId) {
     const existing = db.prepare('SELECT * FROM instances WHERE id = ?').get(order.instance_id);
     if (existing) return { order, instance: existing, reused: true };
   }
-  if (!['paid', 'queued', 'failed'].includes(order.status)) {
+  if (!['paid', 'queued', 'failed', 'provisioning'].includes(order.status)) {
     throw conflict(`order_not_provisionable_${order.status}`);
   }
 
@@ -70,14 +70,12 @@ export function provisionOrder(orderId) {
       software ? `Installing ${software.name} ${software.version} on ${runtime.environmentName} ${runtime.version}`
                : `Approved Debian runtime ${runtime.environmentName} ${runtime.version}`);
 
-    const node = pickNode(null);
-    if (!node) throw conflict('no_capacity_available');
-    addOrderEvent(order.id, 'provisioning', 'Infrastructure node selected; creating workload');
-
     const cpu = Math.max(1, Number(snapshot.cpuCores) || 1);
     const memory = Math.max(128, Number(snapshot.memoryMb) || 512);
     const disk = Math.max(1, Number(snapshot.diskGb) || 4);
-    const network = Number(snapshot.networkGb) || 0;
+    const node = pickNode(null, {cpu, memory, disk, onlineOnly:true});
+    if (!node) throw conflict('no_capacity_available');
+    addOrderEvent(order.id, 'provisioning', 'Infrastructure node selected; creating workload');
     // Image-based packages (Trycord) carry their app in the image; Shade's
     // package installer supplies the correct absolute startup command. Passing
     // a relative command here would execute it from the /home/container mount,
@@ -102,6 +100,9 @@ export function provisionOrder(orderId) {
     const iid = id('ins');
     const price = Number(snapshot.priceMonthly || 0) || Number(snapshot.price || 0) || 0;
 
+    const slug = String(order.service_name || 'app').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'app';
+    const subdomain = `${slug}-${iid.slice(-6)}.${config.platformDomain}`;
+    const domainId = id('dom');
     db.transaction(() => {
       // Entitlement: activate the purchased plan before the workload exists.
       db.prepare("UPDATE subscriptions SET status = 'cancelled', cancelled_at = ?, updated_at = ? WHERE team_id = ? AND status = 'active'")
@@ -122,23 +123,7 @@ export function provisionOrder(orderId) {
           order.id, software?.id || null, software?.version || null, JSON.stringify(json(order.package_config, {})), ts, ts);
 
       db.prepare('UPDATE orders SET instance_id = ?, updated_at = ? WHERE id = ?').run(iid, ts, order.id);
-    })();
-    addOrderEvent(order.id, 'provisioning', 'Service record created; handing off to Shade');
-
-    // Project subdomain + optional Cloudflare tunnel, same as any service.
-    const slug = String(order.service_name || 'app').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'app';
-    const subdomain = `${slug}-${iid.slice(-6)}.${config.platformDomain}`;
-    const domainId = id('dom');
-    db.prepare("INSERT OR IGNORE INTO domains (id, team_id, instance_id, domain, verified, ssl_status, created_at) VALUES (?, ?, ?, ?, 1, 'active', ?)")
-      .run(domainId, order.team_id, iid, subdomain, ts);
-    const domainRow = db.prepare('SELECT * FROM domains WHERE id = ?').get(domainId);
-    if (domainRow && isCloudflareConfigured()) {
-      provisionDomainRoute(domainRow, null).catch(() => {});
-    } else if (domainRow) {
-      db.prepare("UPDATE domains SET tunnel_status = 'configuration_required', updated_at = ? WHERE id = ?").run(ts, domainId);
-    }
-
-    queueCommand(node.id, 'instance.create', {
+      queueCommand(node.id, 'instance.create', {
       instanceId: iid, teamId: order.team_id, name: order.service_name || 'My service',
       image: runtime.imageRef, command: '', defaultCommand: command,
       env, ports: portsFromCatalog, volumes: [], cpu, memory, disk, version: software?.version || runtime.version,
@@ -151,6 +136,9 @@ export function provisionOrder(orderId) {
         downloadUrl: software.downloadUrl, sha256: software.sha256,
         startupTemplate: software.startupTemplate, config: json(order.package_config, {}) } : null,
     }, iid);
+      db.prepare("INSERT INTO domains (id, team_id, instance_id, domain, verified, ssl_status, tunnel_status, created_at) VALUES (?, ?, ?, ?, 1, 'pending', ?, ?)").run(domainId,order.team_id,iid,subdomain,isCloudflareConfigured()?'awaiting_service':'configuration_required',ts);
+    })();
+    addOrderEvent(order.id, 'provisioning', 'Service record created; handing off to Shade');
 
     systemAudit(order.user_id, 'order.provision.start', 'order', order.id, { instanceId: iid, environmentId: runtime.environmentId });
     order = db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id);
@@ -170,21 +158,18 @@ export function handleProvisionResult(command, ok, result) {
   const orderId = instance?.order_id || json(command.payload || '{}', {}).orderId || null;
   if (!orderId) return;
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-  if (!order || ['active', 'refunded', 'terminated'].includes(order.status)) return;
+  if (!order || !instance || order.instance_id !== instance.id || ['active', 'refunded', 'terminated','cancelled'].includes(order.status)) return;
   if (ok) {
-    addOrderEvent(orderId, 'starting', 'Service started; waiting for health checks');
-    // Health is confirmed by Shade's periodic reports; activate on command success.
+    addOrderEvent(orderId, 'starting', 'Shade acknowledged the container start; health is reported separately');
     markOrderActive(orderId);
     systemAudit(order.user_id, 'order.provision.success', 'order', orderId, { instanceId: instance.id });
     db.prepare("INSERT INTO notifications (id, user_id, team_id, type, title, message, data, read, created_at) VALUES (?, ?, ?, 'success', ?, ?, ?, 0, ?)")
       .run(id('ntf'), order.user_id, order.team_id, 'Your service is ready',
-        `${order.service_name} has been provisioned and is running.`, JSON.stringify({ orderId, instanceId: instance.id }), now());
+        `${order.service_name} was provisioned. Check live health in your dashboard.`, JSON.stringify({ orderId, instanceId: instance.id }), now());
   } else {
     const reason = result?.error || 'provisioning_failed';
     markOrderFailed(orderId, reason);
-    addOrderEvent(orderId, 'failed', reason);
-    // Clean up any partial container without creating a second service.
-    if (instance) queueCommand(instance.node_id, 'instance.remove', { instanceId: instance.id }, instance.id);
+    // Preserve the workspace and evidence for a retry; never queue removal after a failed start.
     db.prepare("INSERT INTO notifications (id, user_id, team_id, type, title, message, data, read, created_at) VALUES (?, ?, ?, 'danger', ?, ?, ?, 0, ?)")
       .run(id('ntf'), order.user_id, order.team_id, 'Provisioning failed', reason, JSON.stringify({ orderId }), now());
   }
@@ -197,10 +182,25 @@ export function retryOrder(orderId) {
   if (!order) throw new Error('order_not_found');
   if (!order.paid_at) throw conflict('order_payment_required');
   if (order.instance_id) {
-    // Service exists — just re-run provisioning idempotently (no new instance).
-    return provisionOrder(order.id);
+    const instance = db.prepare('SELECT * FROM instances WHERE id=? AND order_id=?').get(order.instance_id, order.id);
+    if (!instance) throw conflict('order_instance_missing');
+    if (order.status === 'active') return {order,instance,reused:true};
+    const latest = db.prepare("SELECT * FROM node_commands WHERE instance_id=? AND type IN ('instance.create','instance.reprovision') ORDER BY created_at DESC, rowid DESC LIMIT 1").get(instance.id);
+    if (latest && ['pending','in_progress'].includes(latest.status)) return {order,instance,reused:true};
+    if (latest?.status === 'uncertain') throw conflict('node_outcome_unknown');
+    if (order.status !== 'failed' || latest?.status !== 'failed') throw conflict('order_not_retryable');
+    const payload = json(latest.payload, {});
+    if (payload.instanceId !== instance.id || payload.teamId !== order.team_id) throw conflict('invalid_provision_snapshot');
+    db.transaction(() => {
+      incrementAttempt(order.id);
+      db.prepare("UPDATE orders SET status='provisioning',failure_reason='',updated_at=? WHERE id=?").run(now(),order.id);
+      db.prepare("UPDATE instances SET status='pending',updated_at=? WHERE id=?").run(now(),instance.id);
+      queueCommand(instance.node_id, 'instance.create', payload, instance.id);
+      addOrderEvent(order.id,'provisioning','Retry queued for the existing service');
+    })();
+    return {order:db.prepare('SELECT * FROM orders WHERE id=?').get(order.id),instance:db.prepare('SELECT * FROM instances WHERE id=?').get(instance.id),reused:true};
   }
-  if (!['paid', 'failed'].includes(order.status)) throw conflict('order_not_retryable');
+  if (!['paid', 'failed','queued','provisioning'].includes(order.status)) throw conflict('order_not_retryable');
   db.prepare("UPDATE orders SET status = 'paid', failure_reason = '' WHERE id = ?").run(order.id);
   return provisionOrder(order.id);
 }

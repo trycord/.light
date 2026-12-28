@@ -39,3 +39,13 @@ test('ids are prefixed and unique', () => {
   assert.ok(a.startsWith('ins_'));
   assert.notEqual(a, b);
 });
+
+import { isMinecraftJavaImage, minecraftCommandArgs } from '../agent/game-console.js';
+test('Minecraft game commands stay separate from shell arguments',()=>{
+  assert.equal(isMinecraftJavaImage('itzg/minecraft-server:java21'),true);
+  assert.equal(isMinecraftJavaImage('docker.io/itzg/minecraft-server@sha256:'+ 'a'.repeat(64)),true);
+  assert.equal(isMinecraftJavaImage('itzg/minecraft-bedrock-server'),false);
+  assert.equal(isMinecraftJavaImage('unknown/itzg/minecraft-server'),false);
+  assert.deepEqual(minecraftCommandArgs('/say Hello ; world'),['rcon-cli','--host','127.0.0.1','--','say Hello ; world']);
+  for(const x of ['','--host example.com','list\nstop',42,'x'.repeat(513)])assert.throws(()=>minecraftCommandArgs(x));
+});

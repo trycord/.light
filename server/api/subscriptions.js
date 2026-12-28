@@ -40,7 +40,8 @@ export function subscriptionsRoutes() {
       planId = null; source = 'custom'; configData = resources; price = estimate.total; currency = estimate.currency;
     } else throw badRequest('plan_or_custom_required');
 
-    // Payment is not configured — activation is administrator-approved manual mode.
+    if (price > 0) throw conflict('paid_plan_requires_checkout');
+    // Free plan activation may proceed without a payment.
     // We never pretend a payment occurred; record a pending transaction.
     const ts = now();
     const sid = id('sub');

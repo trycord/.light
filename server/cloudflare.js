@@ -43,9 +43,10 @@ async function withLock(key, fn) {
   const prev = locks.get(key) || Promise.resolve();
   let release;
   const next = new Promise((r) => { release = r; });
-  locks.set(key, prev.then(() => next));
+  const queued = prev.then(() => next);
+  locks.set(key, queued);
   await prev;
-  try { return await fn(); } finally { release(); if (locks.get(key) === next) locks.delete(key); }
+  try { return await fn(); } finally { release(); if (locks.get(key) === queued) locks.delete(key); }
 }
 
 function tunnelName(hostname) { return `light-${String(hostname).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 48)}`; }
@@ -112,11 +113,7 @@ async function ensureDns(hostname, tunnelId, opts = {}) {
     return { mode: 'wildcard', wildcard };
   }
   if (Array.isArray(records) && records.length) {
-    if (records[0].content !== target) {
-      await cf(`/zones/${c.zoneId}/dns_records/${records[0].id}`, {
-        method: 'PATCH', body: { name: hostname, type: 'CNAME', content: target, proxied: true, ttl: 1 },
-      });
-    }
+    if (records[0].content !== target) throw new Error('dns_record_already_owned');
   } else {
     await cf(`/zones/${c.zoneId}/dns_records`, {
       method: 'POST', body: { name: hostname, type: 'CNAME', content: target, proxied: true, ttl: 1 },
@@ -140,27 +137,23 @@ export async function dnsUsage() {
 
 /** Provision a vanity alias (name.trycord.dev) pointing at a service's tunnel. */
 export async function provisionAlias(aliasRow) {
-  if (!isCloudflareConfigured()) return { status: 'configuration_required' };
+  if (!isCloudflareConfigured()) {getDb().prepare("UPDATE aliases SET status='configuration_required' WHERE id=?").run(aliasRow.id);return { status: 'configuration_required' };}
   const c = cloudflareConfig();
   const instance = getDb().prepare('SELECT * FROM instances WHERE id = ?').get(aliasRow.instance_id);
   if (!instance) throw new Error('instance_not_found');
   const domainRow = getDb().prepare("SELECT * FROM domains WHERE instance_id = ? AND tunnel_status = 'provisioned' ORDER BY created_at DESC LIMIT 1").get(instance.id);
   const tunnelId = domainRow?.tunnel_id || aliasRow.tunnel_id;
   const hostname = aliasRow.alias;
+  if (!tunnelId || !domainRow || domainRow.routing_mode === 'wildcard') {getDb().prepare("UPDATE aliases SET status='route_required' WHERE id=?").run(aliasRow.id);return {status:'route_required'};}
   if (tunnelId) {
     const target = `${tunnelId}.cfargotunnel.com`;
     const existing = await cf(`/zones/${c.zoneId}/dns_records?name=${encodeURIComponent(hostname)}&type=CNAME`).catch(() => []);
     if (Array.isArray(existing) && existing.length) {
-      if (existing[0].content !== target) await cf(`/zones/${c.zoneId}/dns_records/${existing[0].id}`, { method: 'PATCH', body: { name: hostname, type: 'CNAME', content: target, proxied: true, ttl: 1 } });
+      if (existing[0].content !== target) throw new Error('dns_record_already_owned');
     } else {
       await cf(`/zones/${c.zoneId}/dns_records`, { method: 'POST', body: { name: hostname, type: 'CNAME', content: target, proxied: true, ttl: 1 } });
     }
-    await cf(`/accounts/${c.accountId}/cfd_tunnel/${tunnelId}/configurations`, {
-      method: 'PUT', body: { config: { ingress: [
-        { hostname, service: serviceTarget(instance) },
-        { service: 'http_status:404' },
-      ] } },
-    });
+    await publishIngress(tunnelId, domainRow.domain, instance, hostname);
   }
   getDb().prepare("UPDATE aliases SET status='active', tunnel_id=?, updated_at=? WHERE id=?").run(tunnelId || null, now(), aliasRow.id);
   return { status: 'active', hostname, tunnelId };
@@ -170,7 +163,7 @@ export async function removeAlias(aliasRow) {
   if (!isCloudflareConfigured()) return;
   const c = cloudflareConfig();
   const records = await cf(`/zones/${c.zoneId}/dns_records?name=${encodeURIComponent(aliasRow.alias)}&type=CNAME`).catch(() => []);
-  for (const r of (Array.isArray(records) ? records : [])) await cf(`/zones/${c.zoneId}/dns_records/${r.id}`, { method: 'DELETE' }).catch(() => {});
+  for (const r of (Array.isArray(records) ? records : [])) if(aliasRow.tunnel_id && r.content === `${aliasRow.tunnel_id}.cfargotunnel.com`) await cf(`/zones/${c.zoneId}/dns_records/${r.id}`, { method:'DELETE' });
 }
 
 /**
@@ -212,13 +205,12 @@ async function ensureSrv(hostname, packageId, instance) {
 }
 
 /** Publish the hostname -> internal service route into the tunnel's ingress. */
-async function publishIngress(tunnelId, hostname, instance) {
+async function publishIngress(tunnelId, hostname, instance, extraAlias = null) {
   const c = cloudflareConfig();
   const service = serviceTarget(instance);
-  const ingress = [
-    { hostname, service },
-    { service: 'http_status:404' },
-  ];
+  const names = new Set([hostname, ...getDb().prepare("SELECT alias FROM aliases WHERE instance_id=? AND tunnel_id=? AND status='active'").all(instance.id,tunnelId).map(a=>a.alias)]);
+  if(extraAlias) names.add(extraAlias);
+  const ingress = [...Array.from(names, hostname=>({hostname,service})),{service:'http_status:404'}];
   await cf(`/accounts/${c.accountId}/cfd_tunnel/${tunnelId}/configurations`, {
     method: 'PUT', body: { config: { ingress } },
   });
@@ -261,13 +253,17 @@ async function publishSharedIngress(tunnelId, hostname, instance) {
 
 /** Full provisioning of an application's public route. Idempotent + retryable. */
 export async function provisionDomainRoute(domainRow, req) {
+  if (!domainRow.verified) {
+    getDb().prepare("UPDATE domains SET tunnel_status='verification_required' WHERE id=?").run(domainRow.id);
+    return {status:'verification_required'};
+  }
   if (!isCloudflareConfigured()) {
     getDb().prepare("UPDATE domains SET tunnel_status='configuration_required' WHERE id=?").run(domainRow.id);
     return { status: 'configuration_required' };
   }
   const c = cloudflareConfig();
   const hostname = String(domainRow.domain).toLowerCase().replace(/\.$/, '');
-  if (!hostname.endsWith(String(c.domain).toLowerCase())) {
+  if (!hostname.endsWith('.'+String(c.domain).toLowerCase().replace(/\.$/,''))) {
     getDb().prepare("UPDATE domains SET tunnel_status='outside_zone' WHERE id=?").run(domainRow.id);
     return { status: 'outside_zone' };
   }
@@ -281,17 +277,9 @@ export async function provisionDomainRoute(domainRow, req) {
     let dnsStatus = 'ok';
     try {
       const usage = await dnsUsage();
-      if (usage.remaining < 20) {
-        // Shared wildcard tunnel: one DNS record + many hostname ingress rules.
-        const shared = await ensureSharedTunnel();
-        await ensureDns(hostname, shared.id, { wildcard: true, sharedTunnelId: shared.id });
-        await publishSharedIngress(shared.id, hostname, instance);
-        dnsMode = 'wildcard';
-        getDb().prepare('UPDATE domains SET tunnel_id=?, routing_mode=? WHERE id=?').run(shared.id, 'wildcard', domainRow.id);
-      } else {
-        await ensureDns(hostname, tunnel.id);
-        const route = await publishIngress(tunnel.id, hostname, instance);
-      }
+      if (usage.remaining < 1) throw new Error('dns_capacity_exhausted');
+      await ensureDns(hostname, tunnel.id);
+      await publishIngress(tunnel.id, hostname, instance);
     } catch (error) { dnsStatus = `dns_failed: ${error.message.slice(0, 100)}`; console.error('[cloudflare] DNS:', dnsStatus); }
     const route = { hostname, service: serviceTarget(instance) };
     // Game servers and databases also get an SRV record for clean client
@@ -327,9 +315,9 @@ export async function refreshDomainRoutes(instanceId) {
   if (!isCloudflareConfigured()) return;
   const instance = getDb().prepare('SELECT * FROM instances WHERE id = ?').get(instanceId);
   if (!instance) return;
-  const domains = getDb().prepare("SELECT * FROM domains WHERE instance_id = ? AND tunnel_status = 'provisioned'").all(instanceId);
+  const domains = getDb().prepare("SELECT * FROM domains WHERE instance_id = ? AND verified=1 AND tunnel_status IN ('provisioned','awaiting_service')").all(instanceId);
   for (const d of domains) {
-    try { await publishIngress(d.tunnel_id, d.domain, instance); } catch { /* reconcile later */ }
+    try { if(d.tunnel_status==='awaiting_service') await provisionDomainRoute(d,null); else if(d.routing_mode==='wildcard') await publishSharedIngress(d.tunnel_id,d.domain,instance); else await publishIngress(d.tunnel_id, d.domain, instance); } catch { /* reconcile later */ }
   }
 }
 
@@ -339,12 +327,13 @@ export async function removeDomainRoute(domainRow) {
   const c = cloudflareConfig();
   const instance = getDb().prepare('SELECT node_id FROM instances WHERE id = ?').get(domainRow.instance_id);
   try {
+    if (domainRow.routing_mode === 'wildcard') return {ok:false,reason:'shared_route_requires_admin'};
     if (domainRow.tunnel_id) {
       await cf(`/accounts/${c.accountId}/cfd_tunnel/${domainRow.tunnel_id}`, { method: 'DELETE' }).catch(() => {});
     }
     const records = await cf(`/zones/${c.zoneId}/dns_records?name=${encodeURIComponent(domainRow.domain)}&type=CNAME`).catch(() => []);
     for (const r of (Array.isArray(records) ? records : [])) {
-      await cf(`/zones/${c.zoneId}/dns_records/${r.id}`, { method: 'DELETE' }).catch(() => {});
+      if (domainRow.tunnel_id && r.content === `${domainRow.tunnel_id}.cfargotunnel.com`) await cf(`/zones/${c.zoneId}/dns_records/${r.id}`, { method: 'DELETE' });
     }
     if (instance?.node_id) queueCommand(instance.node_id, 'tunnel.stop', { instanceId: domainRow.instance_id, domainId: domainRow.id }, domainRow.instance_id);
     getDb().prepare("UPDATE domains SET tunnel_status='removed', tunnel_token='', tunnel_id=NULL, updated_at=? WHERE id=?").run(now(), domainRow.id);

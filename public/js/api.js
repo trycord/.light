@@ -85,6 +85,7 @@ const api = {
   // instances
   instances: (all = false) => request(`/api/instances${all ? '?all=true' : ''}`),
   instance: (id) => request(`/api/instances/${id}`),
+  reprovision: (id) => request(`/api/instances/${id}/reprovision`, {method:'POST',body:{}}),
   createInstance: (data) => request('/api/instances', { method: 'POST', body: data }),
   updateInstance: (id, data) => request(`/api/instances/${id}`, { method: 'PATCH', body: data }),
   deleteInstance: (id) => request(`/api/instances/${id}`, { method: 'DELETE' }),
@@ -94,6 +95,7 @@ const api = {
   metrics: (id, range = 60) => request(`/api/instances/${id}/metrics?range=${range}`),
   logs: (id, limit = 300) => request(`/api/instances/${id}/logs?limit=${limit}`),
   clearLogs: (id) => request(`/api/instances/${id}/logs`, { method: 'DELETE' }),
+  gameConsole: (id, command) => request(`/api/instances/${id}/game-console`, { method: 'POST', body: { command } }),
   console: (id, command) => request(`/api/instances/${id}/console`, { method: 'POST', body: { command } }),
   files: (id, p = '/') => request(`/api/instances/${id}/files?path=${encodeURIComponent(p)}`),
   writeFile: (id, data) => request(`/api/instances/${id}/files`, { method: 'POST', body: data }),
@@ -106,6 +108,7 @@ const api = {
   restoreBackup: (id, backupId) => request(`/api/instances/${id}/backups/${backupId}/restore`, { method: 'POST', body: {} }),
   // nodes
   nodes: () => request('/api/nodes'),
+  nodeOperations: () => request('/api/nodes/operations'),
   createNode: (data) => request('/api/nodes', { method: 'POST', body: data }),
   updateNode: (id, data) => request(`/api/nodes/${id}`, { method: 'PATCH', body: data }),
   drainNode: (id) => request(`/api/nodes/${id}/drain`, { method: 'POST', body: {} }),

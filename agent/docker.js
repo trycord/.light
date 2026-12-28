@@ -1,3 +1,4 @@
+import { isMinecraftJavaImage, minecraftCommandArgs } from './game-console.js';
 import Docker from 'dockerode';
 import os from 'os';
 import fs from 'fs';
@@ -334,7 +335,9 @@ export async function createInstance(payload) {
   for (let i = 0; i < (volumes || []).length; i++) fs.mkdirSync(volumeDir(instanceId, String(i)), { recursive: true });
   // A failed previous attempt can leave a created-but-unstarted container behind.
   const stale = d.getContainer(containerName(instanceId));
-  try { await stale.inspect(); try { await stale.remove({ force: true }); } catch { /* ignore */ } } catch { /* none */ }
+  let previous;
+  try {previous=await stale.inspect();} catch(error){if(error.statusCode!==404)throw error;}
+  if(previous){if(previous.Config?.Labels?.['lt.instance']!==instanceId)throw new Error('container_identity_mismatch');await stale.remove({force:true});}
   const container = await d.createContainer(config);
   await container.start();
   // Report the real host ports allocated by Docker back to the control plane.
@@ -441,7 +444,8 @@ async function withContainer(instanceId, fn, containerId = '') {
   if (containerId) {
     try {
       container = d.getContainer(containerId);
-      await container.inspect();
+      const info=await container.inspect();
+      if(info.Config?.Labels?.['lt.instance']!==instanceId && info.Name!==`/${containerName(instanceId)}`) throw Object.assign(new Error('container_identity_mismatch'),{statusCode:403});
     } catch (error) {
       const code = error?.statusCode === 404 ? 'docker_container_missing' : 'docker_unavailable';
       const err = new Error(code);
@@ -474,7 +478,7 @@ export async function removeInstance(instanceId, containerId = '') {
     if (info.State?.Running) await c.stop({ t: 5 }).catch(() => {});
     await c.remove({ force: true });
     return { ok: true };
-  }, containerId).catch(() => ({ ok: true }));
+  }, containerId).catch(error => {if(error.code==='docker_container_missing'||error.statusCode===404)return {ok:true,alreadyMissing:true};throw error;});
 }
 
 export async function reinstallInstance(instanceId, payload) {
@@ -492,6 +496,32 @@ export async function execCommand(instanceId, command, containerId = '') {
       stream.on('end', resolve); stream.on('error', reject);
     });
     return { output: Buffer.concat(chunks).toString('utf8').slice(0, 20000) };
+  }, containerId);
+}
+
+// Native game commands, not shell commands. RCON stays inside the workload.
+export async function minecraftCommand(instanceId, command, containerId = '') {
+  const args = minecraftCommandArgs(command);
+  return withContainer(instanceId, async (c) => {
+    const info = await c.inspect();
+    if (!isMinecraftJavaImage(info.Config?.Image)) return { ok:false, code:'minecraft_console_unavailable' };
+    if (!info.State?.Running || info.State?.Paused) return { ok:false, code:'instance_not_running' };
+    const exec = await c.exec({ Cmd:args, AttachStdout:true, AttachStderr:true, Tty:false });
+    const stream = await exec.start({hijack:true, stdin:false});
+    const chunks = [];
+    let bytes = 0;
+    const collect = { write(chunk) {
+      if (bytes >= 20000) return;
+      const data = Buffer.from(chunk).subarray(0,20000-bytes);
+      bytes += data.length; chunks.push(data);
+    }};
+    await new Promise((resolve,reject) => {
+      getDocker().modem.demuxStream(stream, collect, collect);
+      stream.on('end',resolve); stream.on('error',reject);
+    });
+    const status = await exec.inspect();
+    if (status.ExitCode !== 0) return { ok:false, code:'minecraft_console_unavailable' };
+    return { ok:true, output:Buffer.concat(chunks).toString('utf8'), exitCode:0 };
   }, containerId);
 }
 

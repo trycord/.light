@@ -15,6 +15,14 @@ export function nodesRoutes() {
     res.json({ nodes: rows.map(publicNode) });
   }));
 
+  router.get('/operations', requireAdmin, asyncRoute(async (req,res)=>{
+    const db=getDb();
+    const operations=db.prepare(`SELECT c.id,c.node_id,c.instance_id,c.type,c.status,c.created_at,c.updated_at,n.name AS node_name,i.name AS service_name
+      FROM node_commands c LEFT JOIN nodes n ON n.id=c.node_id LEFT JOIN instances i ON i.id=c.instance_id
+      WHERE c.status IN ('pending','in_progress','uncertain','failed') ORDER BY (c.status='uncertain') DESC,c.updated_at DESC LIMIT 200`).all();
+    res.json({operations});
+  }));
+
   router.post('/', requireAdmin, asyncRoute(async (req, res) => {
     const b = req.body || {};
     const name = str(b.name).trim();
@@ -25,7 +33,7 @@ export function nodesRoutes() {
     const ts = now();
     getDb().prepare(`INSERT INTO nodes (id, token, name, host, region, version, status, cpu_cores, memory_mb, disk_gb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(nid, token, name, host, str(b.region || 'local', 80), '1.0.0', 'offline', Math.min(256, Math.max(1, int(b.cpuCores, 4))), Math.min(1048576, Math.max(512, int(b.memoryMb, 8192))), Math.min(100000, Math.max(1, int(b.diskGb, 100))), ts, ts);
-    res.status(201).json({ node: getDb().prepare('SELECT * FROM nodes WHERE id = ?').get(nid), token });
+    res.status(201).json({ node: publicNode(getDb().prepare('SELECT * FROM nodes WHERE id = ?').get(nid)), token });
   }));
 
   router.patch('/:id', requireAdmin, asyncRoute(async (req, res) => {
@@ -34,7 +42,7 @@ export function nodesRoutes() {
     const b = req.body || {};
     const updates = []; const values = [];
     for (const key of ['name', 'host', 'region', 'availability']) {
-      if (b[key] !== undefined) { updates.push(`${key} = ?`); values.push(str(b[key], 200)); }
+      if (b[key] !== undefined) {if(key==='availability'&&!['active','draining','maintenance'].includes(b[key]))throw badRequest('invalid_availability');updates.push(`${key} = ?`); values.push(str(b[key], 200)); }
     }
     for (const key of ['cpuCores', 'memoryMb', 'diskGb']) {
       if (b[key] !== undefined) { const column = key === 'cpuCores' ? 'cpu_cores' : key === 'memoryMb' ? 'memory_mb' : 'disk_gb'; updates.push(`${column} = ?`); values.push(int(b[key], 1)); }

@@ -51,22 +51,27 @@ export function agentRoutes() {
     const command = getDb().prepare('SELECT * FROM node_commands WHERE id = ? AND node_id = ?').get(req.params.id, req.node.id);
     if (!command) return res.status(404).json({ error: 'not_found' });
     const b = req.body || {};
-    const ok = b.ok !== false;
-    completeCommand(command.id, ok ? 'done' : 'failed', b.result ?? b.error ?? {});
+    const ok = b.ok === true && b.result?.ok !== false && !b.result?.error;
+    if (['done','failed'].includes(command.status)) return res.json({ ok: true, duplicate: true });
+    if (!['in_progress','uncertain'].includes(command.status)) return res.status(409).json({ error: 'command_not_claimed' });
+    const db = getDb();
+    db.transaction(() => {
+    if (!completeCommand(command.id, req.node.id, ok ? 'done' : 'failed', b.result ?? b.error ?? {})) throw new Error('command_already_completed');
     if (command.type === 'instance.create' || command.type === 'instance.reprovision') {
-      try { handleProvisionResult(command, ok, b.result || {}); } catch (error) { console.error('[provision] result handling failed:', error); }
+      handleProvisionResult(command, ok, b.result || {});
     }
-    if (!command.instance_id) return res.json({ ok: true });
+    if (!command.instance_id) return;
     const result = b.result || {};
-    let status = b.status;
+    const lifecycle = ['instance.create','instance.reprovision','instance.start','instance.stop','instance.restart','instance.suspend','instance.resume','instance.reinstall','instance.deploy'].includes(command.type);
+    let status = lifecycle && !ok ? 'error' : lifecycle && ['running','stopped','suspended','error'].includes(b.status) ? b.status : null;
     if (!status) {
       if (command.type === 'instance.create' || command.type === 'instance.reprovision') status = ok ? 'running' : 'error';
-      else if (!ok) status = 'error';
+      else {const actions={'instance.start':'running','instance.stop':'stopped','instance.restart':'running','instance.suspend':'suspended','instance.resume':'running'};if(actions[command.type])status=ok?actions[command.type]:'error';}
     }
     const sets = [];
     const values = [];
     if (status) { sets.push('status = ?'); values.push(str(status, 40)); }
-    if (command.type === 'instance.create' && ok) {
+    if (['instance.create','instance.reprovision'].includes(command.type) && ok) {
       if (result.containerId) { sets.push('container_id = ?'); values.push(str(result.containerId, 200)); }
       // Docker allocates ephemeral host ports at start time — store the real
       // mapping so the panel shows where a service is actually reachable.
@@ -78,20 +83,20 @@ export function agentRoutes() {
       }
     }
     if (sets.length) {
-      sets.push('updated_at = ?'); values.push(now(), command.instance_id);
-      getDb().prepare(`UPDATE instances SET ${sets.join(', ')} WHERE id = ?`).run(...values);
+      sets.push('updated_at = ?'); values.push(now(), command.instance_id, req.node.id);
+      db.prepare(`UPDATE instances SET ${sets.join(', ')} WHERE id = ? AND node_id = ?`).run(...values);
     }
+    })();
     // Host ports are now known — republish Cloudflare routes for this node so
     // hostname -> 127.0.0.1:<published port> points at the live service.
-    if (command.type === 'instance.create' && ok) {
+    if (['instance.create','instance.reprovision'].includes(command.type) && ok) {
       // ports_json was just persisted with Docker's real host port. Republish
       // every hostname route so cloudflared targets 127.0.0.1:<assigned port>,
-      // never the container port. Retry briefly in case the API is warming up.
+      // never the container port. Failed provider operations remain visible.
       const refresh = () => import('../cloudflare.js')
         .then(({ refreshDomainRoutes }) => refreshDomainRoutes(command.instance_id))
         .catch((error) => console.error('[cloudflare] route refresh failed:', error.message));
       refresh();
-      setTimeout(refresh, 1500).unref();
     }
     res.json({ ok: true });
   }));
@@ -106,7 +111,7 @@ export function agentRoutes() {
       if (!iid) continue;
       const instance = db.prepare('SELECT id, node_id, status FROM instances WHERE id = ?').get(iid);
       if (!instance || instance.node_id !== req.node.id) continue;
-      const health = str(r.health, 40) || 'unknown';
+      const health = r.status==='missing'?'missing':str(r.health, 40) || 'unknown';
       // pending / deploying / suspended / error are control-plane intent states.
       // Agent reports must never overwrite them — only the observed health.
       const intent = ['pending', 'deploying', 'suspended', 'error'].includes(instance.status);
@@ -143,8 +148,9 @@ export function agentRoutes() {
     const ts = now();
     const instanceId = str(b.instanceId, 100);
     const owned = instanceId ? getDb().prepare('SELECT id FROM instances WHERE id = ? AND node_id = ?').get(instanceId, req.node.id) : null;
+    if (instanceId && !owned) return res.status(404).json({error:'not_found'});
     insertSample(req.node.id, owned ? instanceId : null, b, ts);
-    if (owned && b.status) getDb().prepare('UPDATE instances SET status = ?, updated_at = ? WHERE id = ?').run(str(b.status, 40), ts, instanceId);
+    if (owned && ['running','stopped'].includes(b.status)) getDb().prepare("UPDATE instances SET status = ?, updated_at = ? WHERE id = ? AND status IN ('running','stopped')").run(b.status, ts, instanceId);
     prune();
     res.json({ ok: true });
   }));

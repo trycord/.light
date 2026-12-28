@@ -343,6 +343,7 @@ const INDEXES = [
   'CREATE INDEX IF NOT EXISTS idx_metrics_node ON metric_samples(node_id, ts)',
   'CREATE INDEX IF NOT EXISTS idx_metrics_instance ON metric_samples(instance_id, ts)',
   'CREATE INDEX IF NOT EXISTS idx_commands_node ON node_commands(node_id, status, created_at)',
+  'CREATE INDEX IF NOT EXISTS idx_commands_instance ON node_commands(instance_id, status, created_at)',
   'CREATE INDEX IF NOT EXISTS idx_backups_instance ON backups(instance_id, id)',
   'CREATE INDEX IF NOT EXISTS idx_schedules_enabled ON schedules(enabled)',
   'CREATE INDEX IF NOT EXISTS idx_domains_team ON domains(team_id, id)',

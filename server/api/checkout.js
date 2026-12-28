@@ -15,6 +15,7 @@ export function checkoutRoutes() {
   // Build an order entirely from server-resolved catalogue + pricing config.
   router.post('/', asyncRoute(async (req, res) => {
     const b = req.body || {};
+    if(b.payWithCredits && b.payWithCrypto) throw badRequest('choose_one_payment_method');
     const { order, created, quote } = createOrder({
       teamId: req.teamId, userId: req.user.id,
       input: {
@@ -42,8 +43,7 @@ export function checkoutRoutes() {
     if (created && order.total > 0 && b.payWithCredits) {
       const credits = await import('../credits.js');
       try {
-        credits.spend(req.teamId, order.total, `Order ${order.id}`, order.id);
-        const paid = markOrderPaid(order.id, { provider: 'credits', reference: order.id });
+        const paid = getDb().transaction(()=>{credits.spend(req.teamId, order.total, `Order ${order.id}`, order.id);return markOrderPaid(order.id, { provider: 'credits', reference: order.id });})();
         try { provisionOrder(paid.order.id); }
         catch (error) { console.error('[checkout] credit order provisioning failed:', error.message); }
         addOrderEvent(order.id, 'paid', 'Paid with credits');
@@ -70,7 +70,7 @@ export function checkoutRoutes() {
         throw badRequest(error.message);
       }
     }
-    if (created && order.total > 0 && stripeEnabled()) {
+    if (created && order.total > 0 && !b.payWithCredits && !b.payWithCrypto && stripeEnabled()) {
       try {
         const session = await createCheckout({
           teamId: req.teamId, amount: order.total, currency: order.currency,

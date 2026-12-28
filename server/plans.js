@@ -23,7 +23,7 @@ export function planFor(teamId) {
 
 export function teamUsage(teamId) {
   const db = getDb();
-  const instances = db.prepare("SELECT COUNT(*) AS count, COALESCE(SUM(memory_mb),0) AS memory, COALESCE(SUM(disk_gb),0) AS disk, COALESCE(SUM(cpu_cores),0) AS cpu FROM instances WHERE team_id = ? AND status != 'error'").get(teamId);
+  const instances = db.prepare("SELECT COUNT(*) AS count, COALESCE(SUM(memory_mb),0) AS memory, COALESCE(SUM(disk_gb),0) AS disk, COALESCE(SUM(cpu_cores),0) AS cpu FROM instances WHERE team_id = ?").get(teamId);
   return { instances: instances.count, memoryMb: instances.memory, diskGb: instances.disk, cpuCores: instances.cpu };
 }
 

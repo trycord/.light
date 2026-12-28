@@ -16,7 +16,7 @@ export async function reconcileWorkloads() {
     const node = i.node_id ? db.prepare('SELECT status, last_heartbeat FROM nodes WHERE id = ?').get(i.node_id) : null;
     if (!node || node.status !== 'online') { report.drift.push({ id: i.id, reason: 'node_offline' }); continue; }
     const health = db.prepare('SELECT health_status FROM instances WHERE id = ?').get(i.id)?.health_status;
-    if (health === 'missing') {
+    if (health === 'missing' && !['pending','deploying'].includes(i.status)) {
       report.missing.push({ id: i.id, name: i.name, nodeId: i.node_id, containerId: i.container_id });
       // Mark the real state — never leave a missing container reported as running.
       db.prepare("UPDATE instances SET status='error', updated_at=? WHERE id=?").run(now(), i.id);
