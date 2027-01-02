@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import config from './config.js';
 import { scaffold, DEFAULT_ENV } from './scaffolds.js';
-import { installPackage } from './packages.js';
+import { installPackage, isJavaPackage } from './packages.js';
 import { detectProject, installDependencies, verifyNodeModules } from './dependencies.js';
 
 /** Read a customer `.env` from /home/container without exposing host paths. */
@@ -259,6 +259,16 @@ export async function createInstance(payload) {
   const { instanceId, teamId, name, image, ports, volumes } = payload;
   const d = getDocker();
 
+  const stale = d.getContainer(containerName(instanceId));
+  let previous;
+  try { previous = await stale.inspect(); } catch (error) { if (error.statusCode !== 404) throw error; }
+  if (previous) {
+    if (previous.Config?.Labels?.['lt.instance'] !== instanceId ||
+        (payload.containerId && previous.Id !== payload.containerId)) throw new Error('container_identity_mismatch');
+    if (previous.State?.Running && !payload.replaceExisting) throw new Error('container_already_running');
+    if (previous.State?.Paused) throw new Error('instance_suspended');
+  }
+
   // Write default starter files into the persistent app directory so every
   // service boots successfully on first provision (no missing package.json).
   const tpl = scaffold(payload.environmentId);
@@ -281,17 +291,15 @@ export async function createInstance(payload) {
     ? { id: 'trycord', name: 'Trycord', version: '7.2.0', installKind: 'trycord', config: payload.env || {} }
     : null);
   if (pkg) {
-    const jarExists = fs.existsSync(path.join(appDir, 'server.jar'));
-    if (!jarExists) {
-      installResult = await installPackage(pkg, appDir, payload.memory);
-      console.log('[shade] package install:', pkg.name, pkg.version, installResult?.installed ? 'ok' : installResult?.reason);
-    } else installResult = { installed: true, reused: true };
+    installResult = await installPackage(pkg, appDir, payload.memory);
+    if (!installResult?.installed) throw new Error(installResult?.reason || 'package_install_failed');
+    console.log('[shade] package install:', pkg.name, pkg.version, 'ok');
   }
   // Global dependency stage: inspect the customer's project and install its
   // declared dependencies before first start. Idempotent — skipped when a
   // lockfile-defined node_modules already exists. Never runs for image-based
   // packages (they carry their own dependencies).
-  if (!installResult?.imageBased && process.env.LIGHT_AUTO_DEPS !== 'false') {
+  if (!installResult?.imageBased && !isJavaPackage(pkg?.installKind) && process.env.LIGHT_AUTO_DEPS !== 'false') {
     try {
       const detected = detectProject(instanceId);
       if (detected.command && !detected.alreadyInstalled) {
@@ -309,7 +317,7 @@ export async function createInstance(payload) {
     ...payload,
     // Image-based packages must run their absolute startup command; a stale
     // relative command from the order would execute from /home/container.
-    command: installResult?.imageBased ? installResult.startup
+    command: installResult?.imageBased || isJavaPackage(pkg?.installKind) ? installResult.startup
       : (payload.command || installResult?.startup || tpl.command || payload.defaultCommand || ''),
     workingDir: appTarget,
     env: { ...(DEFAULT_ENV[payload.environmentId] || {}), ...(payload.env || {}),
@@ -334,10 +342,11 @@ export async function createInstance(payload) {
   await ensureNetwork(teamId || 'default');
   for (let i = 0; i < (volumes || []).length; i++) fs.mkdirSync(volumeDir(instanceId, String(i)), { recursive: true });
   // A failed previous attempt can leave a created-but-unstarted container behind.
-  const stale = d.getContainer(containerName(instanceId));
-  let previous;
-  try {previous=await stale.inspect();} catch(error){if(error.statusCode!==404)throw error;}
-  if(previous){if(previous.Config?.Labels?.['lt.instance']!==instanceId)throw new Error('container_identity_mismatch');await stale.remove({force:true});}
+  if (previous) {
+    const old = d.getContainer(previous.Id);
+    if (previous.State?.Running) await old.stop({ t: 60 });
+    await old.remove();
+  }
   const container = await d.createContainer(config);
   await container.start();
   // Report the real host ports allocated by Docker back to the control plane.
@@ -351,7 +360,7 @@ export async function createInstance(payload) {
     const binding = info.NetworkSettings?.Ports?.[key]?.[0];
     assigned.push({ container: parsed.port, host: binding?.HostPort ? Number(binding.HostPort) : 0, protocol: parsed.protocol });
   }
-  return { containerId: container.id, name: containerName(instanceId), ports: assigned };
+  return { status: 'running', containerId: container.id, name: containerName(instanceId), ports: assigned };
 }
 
 // One connector per hosted application (domain), named by domain id so multiple
@@ -482,8 +491,7 @@ export async function removeInstance(instanceId, containerId = '') {
 }
 
 export async function reinstallInstance(instanceId, payload) {
-  await removeInstance(instanceId);
-  return createInstance({ ...payload, instanceId });
+  return createInstance({ ...payload, instanceId, replaceExisting: true });
 }
 
 export async function execCommand(instanceId, command, containerId = '') {

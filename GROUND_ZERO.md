@@ -47,3 +47,42 @@ Cumulative checkpoint 02 recovered and included, plus the following changes:
 - Regression tests cover FIFO, equal-time ordering, starvation, cancellation, command argument validation, image checks, cross-tenant access, native command dispatch and node response handling.
 
 Validation: 35 tests passed (unit, setup, reconstruction, control workflows and provisioning), no failures, isolated SQLite and mock node results. Syntax and whitespace checks passed. Browser launch was attempted, but the installed Chromium launcher has no browser binary. The actual Docker runtime, game console, jar-installed native Minecraft console, mobile rendering and real payment/cloud providers remain unverified. No production service or Trycord repository was edited.
+
+## January 2 — private lifecycle recovery checkpoint
+
+Cloud workspace no longer held the December 28 unpublished checkpoint 04.
+Reconstructed its documented Java lifecycle safeguards on exact public
+checkpoint 03 (4896ae72496fb46d9fd095369cdf9460ac8cbdb9), then extended
+the control plane and dashboard. This is not a byte-identical recovery of CP04.
+
+- Paper artifact lookup uses the v3 build list for the requested version and
+  requires a stable build and provider SHA-256. No silent version fallback.
+  Reference: https://docs.papermc.io/misc/downloads-service/
+- Persistent JAR, properties, EULA, and player-list files are not overwritten on
+  container repair; explicit EULA rejection or unsupported package stops
+  the operation before old-container removal. Container startup uses a fixed
+  managed Java command with 75% of allocated RAM as requested maximum heap.
+- Replacement verifies the previous container identity, prepares the package,
+  image, and network first, uses a 60-second graceful stop, and removes only
+  after the stop succeeds. A create/start failure after removal does not yet
+  provide automatic rollback; the work files are retained. Real world-save
+  consistency and readiness need actual Docker/Minecraft verification.
+- Reinstall returns HTTP 202 and durably queues a generation, rather than
+  reporting "stopped" after starting a replacement. Result from the assigned
+  authenticated Shade node persists actual container identity and ports, then
+  requests domain refresh. Lifecycle actions/delete/deploy are blocked during
+  pending replacement, and subsequent stop uses the new ID.
+- The responsive control centre shows a real repair action for managed Java,
+  pending state and disabled duplicate lifecycle buttons, refresh status,
+  resource headroom, and actual assigned node. It clearly distinguishes
+  container repair from a JAR update.
+
+Verification: 42 passing targeted tests (7 more than checkpoint 03), including
+actual Dockerode HTTP requests to a loopback fake engine and isolated SQLite
+HTTP integration. Chromium 131 desktop and emulated phone validated sign-in,
+repair request, pending controls, authenticated node result, refresh and layout.
+No Docker daemon or actual Minecraft JVM execution, payment provider, real node,
+production data, deployment or GitHub push. Paper version 26.3 is a synthetic
+fixture, not an assertion that the public package catalogue offers that version.
+Next: real Docker and game-ready health gate, cutover rollback, catalog/version
+validation and specialized package dashboard parity.

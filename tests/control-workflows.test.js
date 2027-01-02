@@ -101,6 +101,32 @@ test('paid provisioning, Shade command lifecycle, network ownership and support'
    const audit=db.prepare("SELECT details FROM audit_logs WHERE action='instance.minecraft.command' AND target_id=?").get(instance.id);
    assert.deepEqual(JSON.parse(audit.details),{});
  });
+ await t.test('reinstall is queued, blocks stale lifecycle actions and persists replacement identity',async()=>{
+   const base='/api/instances/'+instance.id;
+   const node=db.prepare('SELECT * FROM nodes WHERE id=?').get(instance.node_id);
+   assert.equal((await call(base+'/reinstall',{},two.token))[0],404);
+   const [status,data]=await call(base+'/reinstall',{},one.token);
+   assert.equal(status,202);assert.equal(data.status,'pending');
+   assert.equal((await call(base+'/action',{action:'stop'},one.token))[0],409);
+   assert.equal((await call(base,undefined,one.token,false,'DELETE'))[0],409);
+   assert.equal((await call(base+'/deploy',{},one.token))[0],409);
+   assert.equal((await call(base,undefined,one.token))[1].instance.nodeName,node.name);
+   assert.equal((await call(base+'/reinstall',{},one.token))[0],409);
+   const queued=db.prepare("SELECT * FROM node_commands WHERE instance_id=? AND type='instance.reinstall' AND status='pending'").get(instance.id);
+   assert.equal(JSON.parse(queued.payload).containerId,'fixture-container');
+   assert.equal((await call('/api/agent/commands/'+queued.id+'/ack',{},node.token,true))[1].ok,true);
+   const completion=await call('/api/agent/commands/'+queued.id+'/result',{ok:true,result:{containerId:'replacement-container',ports:[{container:3000,host:49009,protocol:'tcp'}]}},node.token,true);
+   assert.equal(completion[0],200);
+   const replaced=db.prepare('SELECT * FROM instances WHERE id=?').get(instance.id);
+   assert.equal(replaced.status,'running');assert.equal(replaced.container_id,'replacement-container');
+   assert.ok(JSON.parse(replaced.ports_json).some(p=>p.host===49009));
+   const stopping=call(base+'/action',{action:'stop'},one.token);
+   let stop;for(let i=0;i<100&&!stop;i++){await new Promise(r=>setTimeout(r,10));stop=db.prepare("SELECT * FROM node_commands WHERE instance_id=? AND type='instance.stop' AND status='pending'").get(instance.id);}
+   assert.equal(JSON.parse(stop.payload).containerId,'replacement-container');
+   await call('/api/agent/commands/'+stop.id+'/ack',{},node.token,true);
+   await call('/api/agent/commands/'+stop.id+'/result',{ok:true,result:{ok:true}},node.token,true);
+   assert.equal((await stopping)[1].status,'stopped');
+ });
  await t.test('customer domain requires ownership and hides tunnel credentials',async()=>{
    const [status,data]=await call('/api/domains',{domain:'customer.example.org',instanceId:instance.id},one.token);
    assert.equal(status,201);assert.equal(data.domain.verified,0);assert.equal(data.domain.tunnel_status,'verification_required');

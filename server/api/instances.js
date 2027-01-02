@@ -126,6 +126,7 @@ export function instancesRoutes() {
     const row = owned(req, req.params.id);
     if (!row) throw notFound();
     if (row.node_id) {
+      assertServiceIdle(row);
       await dispatch(row.node_id, 'instance.remove', withContainerId(row), row.id);
     }
     const db = getDb();
@@ -148,9 +149,11 @@ export function instancesRoutes() {
     assertServiceIdle(row);
     const payload = provisionPayload(row);
     const generation = (row.generation || 1) + 1;
-    getDb().prepare("UPDATE instances SET status = 'pending', generation = ?, provision_attempts = COALESCE(provision_attempts,0)+1, updated_at = ? WHERE id = ?")
-      .run(generation, now(), row.id);
-    queueCommand(row.node_id, 'instance.reprovision', { ...payload, generation, preserveData: true }, row.id);
+    getDb().transaction(() => {
+      getDb().prepare("UPDATE instances SET status = 'pending', generation = ?, provision_attempts = COALESCE(provision_attempts,0)+1, updated_at = ? WHERE id = ?")
+        .run(generation, now(), row.id);
+      queueCommand(row.node_id, 'instance.reprovision', { ...payload, generation, preserveData: true }, row.id);
+    })();
     audit(req, 'instance.reprovision', 'instance', row.id, { generation });
     res.json({ ok: true, generation, status: 'pending' });
   }));
@@ -185,6 +188,7 @@ export function instancesRoutes() {
     const type = map[action];
     if (!type) throw badRequest('invalid_action');
     if (row.status === 'suspended' && action !== 'resume') throw conflict('instance_suspended');
+    assertServiceIdle(row);
     const statusMap = { start: 'running', stop: 'stopped', restart: 'running', suspend: 'suspended', resume: 'running' };
     // Pass the authoritative Docker identity so Shade never has to guess by name.
     const result = await dispatch(row.node_id, type, withContainerId(row), row.id);
@@ -219,27 +223,23 @@ export function instancesRoutes() {
   router.post('/:id/reinstall', asyncRoute(async (req, res) => {
     const row = owned(req, req.params.id);
     if (!row) throw notFound();
-    await dispatch(row.node_id, 'instance.reinstall', {
-      ...withContainerId(row), teamId: row.team_id, name: row.name, image: row.image,
-      // Image-based packages (Trycord) supply their own startup command from
-      // the installer; a stale relative command would run from /home/container.
-      command: row.package_id === 'trycord' ? '' : row.command,
-      env: json(row.env_json, {}), ports: json(row.ports_json, []), volumes: json(row.volumes_json, []),
-      cpu: row.cpu_cores, memory: row.memory_mb, disk: row.disk_gb, version: row.version,
-      package: row.package_id ? {
-        id: row.package_id, installKind: row.package_id === 'trycord' ? 'trycord' : undefined,
-        version: row.package_version, name: row.package_id, runtimeVersion: row.environment_version,
-        config: json(row.package_config, {}),
-      } : null,
-    }, row.id);
-    getDb().prepare("UPDATE instances SET status = 'stopped', updated_at = ? WHERE id = ?").run(now(), row.id);
+    assertServiceIdle(row);
+    const payload = provisionPayload(row);
+    // Long artifact pulls outlive an HTTP request; durable queue and intent
+    // are committed together, and only the authenticated Shade result finishes.
+    const generation = (row.generation || 1) + 1;
+    getDb().transaction(() => {
+      getDb().prepare("UPDATE instances SET status='pending', generation=?, updated_at=? WHERE id=?").run(generation, now(), row.id);
+      queueCommand(row.node_id, 'instance.reinstall', { ...payload, generation, preserveData: true }, row.id);
+    })();
     audit(req, 'instance.reinstall', 'instance', row.id, {});
-    res.json({ ok: true, status: 'stopped' });
+    res.status(202).json({ ok: true, status: 'pending', generation });
   }));
 
   router.post('/:id/deploy', asyncRoute(async (req, res) => {
     const row = owned(req, req.params.id);
     if (!row) throw notFound();
+    assertServiceIdle(row);
     const b = req.body || {};
     const did = id('dep');
     const ts = now();
@@ -425,11 +425,11 @@ export function instancesRoutes() {
 function assertServiceIdle(row) {
   if (!row.node_id) throw conflict('no_node_assigned');
   if (['pending','creating','deploying'].includes(row.status)) throw conflict('service_operation_pending');
-  if (getDb().prepare("SELECT id FROM node_commands WHERE instance_id=? AND status IN ('pending','in_progress','uncertain') AND type IN ('instance.create','instance.reprovision','instance.reinstall','instance.deploy','instance.remove') LIMIT 1").get(row.id)) throw conflict('service_operation_pending');
+  if (getDb().prepare("SELECT id FROM node_commands WHERE instance_id=? AND status IN ('pending','in_progress','uncertain') AND type IN ('instance.create','instance.reprovision','instance.reinstall','instance.deploy','instance.remove','instance.start','instance.stop','instance.restart','instance.suspend','instance.resume') LIMIT 1").get(row.id)) throw conflict('service_operation_pending');
 }
 
 function owned(req, instanceId) {
-  const row = getDb().prepare('SELECT * FROM instances WHERE id = ?').get(instanceId);
+  const row = getDb().prepare('SELECT i.*, n.name AS node_name FROM instances i LEFT JOIN nodes n ON n.id=i.node_id WHERE i.id = ?').get(instanceId);
   if (!row) return null;
   if (row.team_id !== req.teamId && req.user.role !== 'admin') return null;
   return row;
@@ -483,7 +483,7 @@ export function provisionPayload(row) {
   const software=row.package_id?packageForProvisioning(row.package_id,row.package_version):null;
   return {
     ...(software?{package:{id:software.id, installKind:software.installKind,name:software.name,version:software.version,runtimeVersion:software.runtimeVersion,downloadUrl:software.downloadUrl,sha256:software.sha256,startupTemplate:software.startupTemplate,config:json(row.package_config,{})}}:{}),
-    instanceId: row.id, teamId: row.team_id, name: row.name, image: row.image, command: row.command,
+    instanceId: row.id, containerId: row.container_id || '', teamId: row.team_id, name: row.name, image: row.image, command: row.command,
     env: json(row.env_json, {}), ports: json(row.ports_json, []), volumes: json(row.volumes_json, []),
     cpu: row.cpu_cores, memory: row.memory_mb, disk: row.disk_gb, version: row.version,
     environmentId: row.environment_id, environmentVersion: row.environment_version,

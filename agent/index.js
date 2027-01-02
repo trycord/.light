@@ -114,8 +114,7 @@ async function execute(command) {
     case 'instance.reprovision': {
       // Remove the previous container (if any) then recreate with the same
       // persistent volume paths. This is idempotent and data-preserving.
-      await removeInstance(command.instanceId);
-      return createInstance({ ...payload, instanceId: command.instanceId });
+      return reinstallInstance(command.instanceId, payload);
     }
     case 'instance.create': {
       const result = await createInstance({ ...payload, instanceId: command.instanceId });

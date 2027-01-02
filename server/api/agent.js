@@ -65,13 +65,13 @@ export function agentRoutes() {
     const lifecycle = ['instance.create','instance.reprovision','instance.start','instance.stop','instance.restart','instance.suspend','instance.resume','instance.reinstall','instance.deploy'].includes(command.type);
     let status = lifecycle && !ok ? 'error' : lifecycle && ['running','stopped','suspended','error'].includes(b.status) ? b.status : null;
     if (!status) {
-      if (command.type === 'instance.create' || command.type === 'instance.reprovision') status = ok ? 'running' : 'error';
+      if (['instance.create','instance.reprovision','instance.reinstall'].includes(command.type)) status = ok ? 'running' : 'error';
       else {const actions={'instance.start':'running','instance.stop':'stopped','instance.restart':'running','instance.suspend':'suspended','instance.resume':'running'};if(actions[command.type])status=ok?actions[command.type]:'error';}
     }
     const sets = [];
     const values = [];
     if (status) { sets.push('status = ?'); values.push(str(status, 40)); }
-    if (['instance.create','instance.reprovision'].includes(command.type) && ok) {
+    if (['instance.create','instance.reprovision','instance.reinstall'].includes(command.type) && ok) {
       if (result.containerId) { sets.push('container_id = ?'); values.push(str(result.containerId, 200)); }
       // Docker allocates ephemeral host ports at start time — store the real
       // mapping so the panel shows where a service is actually reachable.
@@ -89,7 +89,7 @@ export function agentRoutes() {
     })();
     // Host ports are now known — republish Cloudflare routes for this node so
     // hostname -> 127.0.0.1:<published port> points at the live service.
-    if (['instance.create','instance.reprovision'].includes(command.type) && ok) {
+    if (['instance.create','instance.reprovision','instance.reinstall'].includes(command.type) && ok) {
       // ports_json was just persisted with Docker's real host port. Republish
       // every hostname route so cloudflared targets 127.0.0.1:<assigned port>,
       // never the container port. Failed provider operations remain visible.

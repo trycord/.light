@@ -1,0 +1,57 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import http from 'node:http';
+import assert from 'node:assert/strict';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'light-browser-'));
+Object.assign(process.env,{DATA_DIR:dir,DATABASE_PATH:path.join(dir,'test.db'),EMAIL_ENABLED:'false',LT_MODE:'control',JWT_SECRET:'fixture-not-production',BOOTSTRAP_ADMIN_EMAIL:'admin@test.invalid',BOOTSTRAP_ADMIN_PASSWORD:'fixture-password-2026',CLOUDFLARE_API_TOKEN:''});
+const {initDb,closeDb,getDb}=await import('../../server/db.js');
+const {createApp}=await import('../../server/app.js');
+const {chromium}=await import(process.env.QA_PLAYWRIGHT);
+const proof=process.env.QA_PROOF_DIR||dir;
+const db=initDb()||getDb();const sql=getDb();
+const server=http.createServer(createApp());
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port;
+const call=async(route,body,nodeToken)=>{const res=await fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json',...(nodeToken?{'x-node-token':nodeToken}:{})},body:JSON.stringify(body)});return [res.status,await res.json()];};
+const [,customer]=await call('/api/auth/register',{email:'customer@test.invalid',password:'fixture-password-2026',name:'Fixture customer'});
+const stamp=Date.now();
+sql.prepare("INSERT INTO nodes(id,token,name,host,status,cpu_cores,memory_mb,disk_gb,created_at,updated_at,last_heartbeat) VALUES('fixture-node','fixture-token','Fixture node','localhost','online',4,8192,100,?,?,?)").run(stamp,stamp,stamp);
+sql.prepare(`INSERT INTO instances(id,team_id,node_id,name,category,type,status,image,command,version,env_json,ports_json,volumes_json,cpu_cores,memory_mb,disk_gb,environment_id,environment_version,source,package_id,package_version,package_config,container_id,created_at,updated_at) VALUES('fixture-java',?,'fixture-node','Paper test server','game','Minecraft','running','eclipse-temurin:25-jre','java -jar server.jar','26.3','{}','[{"container":25565,"host":49151,"protocol":"tcp"}]','[]',1,1024,10,'java','25','environment','minecraft-paper','26.3','{"eulaAccepted":true}','old-container',?,?)`).run(customer.user.teamId,stamp,stamp);
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
+const errors=[];
+try {
+ for(const [label,viewport] of [['desktop',{width:1280,height:800}],['phone',{width:390,height:844}]]){
+   const ctx=await browser.newContext({viewport});
+   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));
+   page.on('dialog',d=>d.accept());
+   await page.goto(base+'/console#service/fixture-java/configuration');
+   await page.getByLabel('Email or username').fill('customer@test.invalid');
+   await page.getByLabel('Password',{exact:true}).fill('fixture-password-2026');
+   await page.getByRole('button',{name:'Sign in'}).click();
+   await page.getByRole('heading',{name:'Repair Minecraft runtime'}).waitFor();
+   assert.match(await page.locator('#workspace').innerText(),/768 MB maximum heap/);
+   assert.match(await page.locator('#workspace').innerText(),/Fixture node/);
+   assert.equal(await page.getByLabel('Startup command').count(),0);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   await page.screenshot({path:path.join(proof,label+'-configuration.png'),fullPage:true});
+   const result=page.waitForResponse(r=>r.url().endsWith('/reinstall')&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'Reinstall container'}).click();
+   assert.equal((await result).status(),202);
+   await page.getByText('Shade is processing this service.').waitFor();
+   assert.equal(await page.getByRole('button',{name:'Reinstall container'}).isDisabled(),true);
+   assert.equal(await page.getByRole('button',{name:'Stop',exact:true}).isDisabled(),true);
+   await page.screenshot({path:path.join(proof,label+'-pending.png'),fullPage:true});
+   const cmd=sql.prepare("SELECT id FROM node_commands WHERE instance_id='fixture-java' AND status='pending'").get();
+   assert.ok(cmd);
+   assert.equal((await call('/api/agent/commands/'+cmd.id+'/ack',{},'fixture-token'))[1].ok,true);
+   assert.equal((await call('/api/agent/commands/'+cmd.id+'/result',{ok:true,result:{containerId:'replacement-'+label,ports:[{container:25565,host:49152,protocol:'tcp'}]}},'fixture-token'))[0],200);
+   await page.getByRole('button',{name:'Refresh status'}).click();
+   await page.getByRole('heading',{name:'Repair Minecraft runtime'}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'Reinstall container'}).isEnabled(),true);
+   assert.match(await page.locator('#workspace').innerText(),/running/);
+   console.log(label+': login, queue, pending lock, authenticated Shade result, refresh, viewport passed');
+   await ctx.close();
+ }
+ assert.deepEqual(errors,[]);
+} finally {await browser.close();await new Promise(r=>server.close(r));closeDb();fs.rmSync(dir,{recursive:true,force:true});}

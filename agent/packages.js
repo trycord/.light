@@ -18,7 +18,7 @@ async function fetchJson(url, timeout = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
-    const r = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': '.light-shade/1.0' } });
+    const r = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': '.light-shade/1.0 (https://trycord.dev)' } });
     if (!r.ok) throw new Error(`artifact_resolution_http_${r.status}`);
     return await r.json();
   } finally { clearTimeout(timer); }
@@ -28,7 +28,7 @@ async function download(url, target, expectedHash, algorithm = 'sha256') {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 180000);
   try {
-    const r = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': '.light-shade/1.0' } });
+    const r = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': '.light-shade/1.0 (https://trycord.dev)' } });
     if (!r.ok) throw new Error(`artifact_download_http_${r.status}`);
     const chunks = [];
     let bytes = 0;
@@ -43,7 +43,12 @@ async function download(url, target, expectedHash, algorithm = 'sha256') {
       if (actual.toLowerCase() !== String(expectedHash).toLowerCase()) throw new Error('artifact_checksum_mismatch');
     }
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, buf);
+    const temp = path.join(path.dirname(target), '.artifact-'+crypto.randomUUID()+'.tmp');
+    try {
+      fs.writeFileSync(temp, buf, { flag: 'wx' });
+      // Link is atomic and refuses to replace an already installed artifact.
+      fs.linkSync(temp, target);
+    } finally { fs.rmSync(temp, { force: true }); }
     return { bytes: buf.length, verified: Boolean(expectedHash) };
   } finally { clearTimeout(timer); }
 }
@@ -58,18 +63,46 @@ function writeProperties(dir, config) {
     'server-port': 25565, 'spawn-protection': 0,
   };
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'server.properties'),
-    Object.entries(p).map(([k, v]) => `${k}=${v}`).join('\n') + '\n');
+  writeOnce(path.join(dir, 'server.properties'),
+    Object.entries(p).map(([k, v]) => `${k}=${String(v).replace(/[\r\n]/g, ' ')}`).join('\n') + '\n');
   // Only write eula.txt when the customer explicitly accepted it.
   if (config.eulaAccepted === true || config.eulaAccepted === 'true') {
-    fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n');
+    writeOnce(path.join(dir, 'eula.txt'), 'eula=true\n');
   }
   for (const f of ['ops.json','whitelist.json','banned-players.json','banned-ips.json']) {
     const file = path.join(dir, f);
-    if (!fs.existsSync(file)) fs.writeFileSync(file, '[]\n');
+    writeOnce(file, '[]\n');
   }
 }
 
+function writeOnce(file, data, mode = 0o644) {
+  try { fs.writeFileSync(file, data, { mode, flag: 'wx' }); }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
+}
+
+export function isJavaPackage(kind) {
+  return ['minecraft-vanilla', 'minecraft-paper', 'minecraft-purpur'].includes(kind);
+}
+export function javaStartup(memoryMb) {
+  const mem = Number(memoryMb);
+  if (!Number.isFinite(mem) || mem < 256) throw new Error('minecraft_memory_too_low');
+  const heap = Math.floor(mem * 0.75);
+  return `exec java -Xms128M -Xmx${heap}M -jar server.jar nogui`;
+}
+function regularFile(file) {
+  try { if (!fs.lstatSync(file).isFile()) throw new Error('package_path_not_regular_file'); return true; }
+  catch (e) { if (e.code === 'ENOENT') return false; throw e; }
+}
+function requireEula(dir, config) {
+  const eula = path.join(dir, 'eula.txt');
+  const accepted = config?.eulaAccepted === true || config?.eulaAccepted === 'true';
+  if (config?.eulaAccepted === false || config?.eulaAccepted === 'false') throw new Error('minecraft_eula_required');
+  if (regularFile(eula)) {
+    const fd = fs.openSync(eula, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    let text; try { text = fs.readFileSync(fd, 'utf8'); } finally { fs.closeSync(fd); }
+    if (!/^eula=true\s*$/m.test(text)) throw new Error('minecraft_eula_required');
+  } else if (!accepted) throw new Error('minecraft_eula_required');
+}
 /** Install the purchased package into the persistent service directory. */
 export async function installPackage({ installKind, name, version, runtimeVersion, downloadUrl, sha256, startupTemplate, config }, dir, memoryMb) {
   if (!installKind) return { installed: false, reason: 'no_package' };
@@ -113,6 +146,15 @@ export async function installPackage({ installKind, name, version, runtimeVersio
   }
   fs.mkdirSync(dir, { recursive: true });
   let result;
+  const java = isJavaPackage(installKind);
+  if (java) {
+    requireEula(dir, config);
+    javaStartup(memoryMb);
+  }
+  if (java && regularFile(path.join(dir, 'server.jar'))) {
+    writeProperties(dir, config || {});
+    return { installed: true, reused: true, startup: javaStartup(memoryMb) };
+  }
   switch (installKind) {
     case 'minecraft-vanilla': {
       const manifest = await fetchJson(MOJANG_MANIFEST);
@@ -126,13 +168,11 @@ export async function installPackage({ installKind, name, version, runtimeVersio
     }
     case 'minecraft-paper': {
       // Paper's maintained API is fill.papermc.io v3 (v2 is sunset).
-      const versions = await fetchJson(`${PAPER_API}/versions`);
-      const ids = (versions.versions || []).map((v) => v.version?.id || v.version);
-      if (!ids.includes(version)) throw new Error('unsupported_minecraft_version');
-      const build = await fetchJson(`${PAPER_API}/versions/${version}/builds/latest`);
-      const artifact = build.downloads?.['server:default'];
-      if (!artifact?.url) throw new Error('package_build_unavailable');
-      result = await download(artifact.url, path.join(dir, 'server.jar'), artifact.checksums?.sha256 || sha256);
+      if (!/^[0-9]+(?:\.[0-9]+){1,2}$/.test(version)) throw new Error('unsupported_minecraft_version');
+      const builds = await fetchJson(`${PAPER_API}/versions/${version}/builds`);
+      const artifact = Array.isArray(builds) && builds.find(b => b.channel === 'STABLE')?.downloads?.['server:default'];
+      if (!artifact?.url || !/^[a-f0-9]{64}$/i.test(artifact.checksums?.sha256 || '')) throw new Error('package_build_unavailable');
+      result = await download(artifact.url, path.join(dir, 'server.jar'), artifact.checksums.sha256);
       break;
     }
     case 'minecraft-purpur': {
@@ -153,13 +193,9 @@ export async function installPackage({ installKind, name, version, runtimeVersio
 
   if (installKind.startsWith('minecraft')) {
     writeProperties(dir, config || {});
-    const mem = Math.max(256, Number(memoryMb) || 512);
-    const heap = Math.max(128, Math.floor(mem * 0.75));
-    const jar = startupTemplate && startupTemplate.includes('${jar}')
-      ? startupTemplate.replace('${jar}', 'server.jar').replace('${memoryMb}', String(heap))
-      : `java -Xms128M -Xmx${heap}M -jar server.jar nogui`;
-    fs.writeFileSync(path.join(dir, 'start.sh'), `#!/bin/sh\nexec ${jar}\n`, { mode: 0o755 });
-    return { installed: true, ...result, startup: jar, eulaAccepted: config?.eulaAccepted === true || config?.eulaAccepted === 'true' };
+    const startup = javaStartup(memoryMb);
+    writeOnce(path.join(dir, 'start.sh'), `#!/bin/sh\n${startup}\n`, 0o755);
+    return { installed: true, ...result, startup, eulaAccepted: true };
   }
   return { installed: true, ...result };
 }
